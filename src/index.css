@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  --apex-green: #00A86B;
+  --apex-green-hover: #008C5A;
+  --apex-green-bright: #18C987;
+  --apex-bg: #090B0E;
+  --apex-surface: #111419;
+  --apex-surface-muted: #171B22;
+  --apex-border: #232933;
+  --apex-border-strong: #313947;
+  --apex-text: #F4F6F8;
+  --apex-text-secondary: #A0AAB8;
+  --apex-text-muted: #6D7787;
+}
+
+@theme {
+  --color-apex-400: #18C987;
+  --color-apex-500: #00A86B;
+  --color-apex-600: #008C5A;
+  --color-apex-700: #006E47;
+
+  --color-surface-base: #090B0E;
+  --color-surface-elevated: #111419;
+  --color-surface-muted: #171B22;
+  --color-surface-hover: #1E242E;
+
+  --color-border-subtle: #232933;
+  --color-border-strong: #313947;
+
+  --color-text-primary: #F4F6F8;
+  --color-text-secondary: #A0AAB8;
+  --color-text-muted: #6D7787;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-family: var(--font-sans);
+    background-color: var(--apex-bg);
+    color: var(--apex-text);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--apex-green);
+    outline-offset: 2px;
+  }
+}

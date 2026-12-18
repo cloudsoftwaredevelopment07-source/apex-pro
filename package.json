@@ -1,0 +1,37 @@
+{
+  "name": "apex-pro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "APEX Pro — Marketplace profesional construido etapa por etapa con React 19, Vite, TypeScript, Tailwind CSS v4 y Supabase",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --noEmit",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cloudsoftwaredevelopment07-source/apex-pro.git"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "@tanstack/react-query": "^5.108.9",
+    "dompurify": "^3.5.1",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/dompurify": "^3.0.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}
