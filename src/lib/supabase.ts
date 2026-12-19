@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from './database.types';
 
 const rawUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
 const rawAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
@@ -53,18 +54,18 @@ function evaluateConfig(): SupabaseConfigStatus {
 
 export const supabaseConfigStatus: SupabaseConfigStatus = evaluateConfig();
 
-export const supabase: SupabaseClient | null = supabaseConfigStatus.isConfigured
-  ? createClient(rawUrl, rawAnonKey, {
+export const supabase: SupabaseClient<Database> | null = supabaseConfigStatus.isConfigured
+  ? createClient<Database>(rawUrl, rawAnonKey, {
       auth: {
         flowType: 'pkce',
-        autoRefreshToken: true,
-        persistSession: true,
         detectSessionInUrl: true,
+        persistSession: true,
+        autoRefreshToken: true,
       },
     })
   : null;
 
-export function getSupabaseClient(): SupabaseClient {
+export function getSupabaseClient(): SupabaseClient<Database> {
   if (!supabase) {
     throw new Error(
       supabaseConfigStatus.errorMessage ??

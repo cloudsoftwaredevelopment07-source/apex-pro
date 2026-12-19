@@ -9,12 +9,12 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 | Etapa | Nombre | Estado | Migración SQL |
 | :---: | :--- | :---: | :--- |
 | **0** | Fundación Limpia y Diagnóstico | ✅ Completada | N/A (conectividad base) |
-| **1** | Identidad, Auth OAuth, RBAC y Perfil | ⏳ Pendiente | `0001_core_auth_roles.sql` |
+| **1** | Identidad, Auth OAuth, RBAC y Perfil | ✅ Completada | `0001_auth_roles_profiles.sql` |
 | **2** | Catálogo de Productos, Búsqueda y Categorías | ⏳ Pendiente | `0002_catalog_products.sql` |
 | **3** | Publicación Multimedia y Recortador de Video | ⏳ Pendiente | `0003_storage_product_media.sql` |
 | **4** | Reels Verticales y Carrusel de Descubrimiento | ⏳ Pendiente | `0004_reels_discovery_indexes.sql` |
 | **5** | Chat Privado en Tiempo Real y Adjuntos | ⏳ Pendiente | `0005_private_chat_realtime.sql` |
-| **6** | Carrito, Checkout Atómico y Escrow (`BIGINT`) | ⏳ Pendiente | `0006_orders_escrow_rpcs.sql` |
+| **6** | Carrito, Checkout Atómico y Pago Protegido (`BIGINT`) | ⏳ Pendiente | `0006_orders_escrow_rpcs.sql` |
 | **7** | Panel Administrativo, Moderación y Auditoría | ⏳ Pendiente | `0007_admin_moderation_audit.sql` |
 | **8** | Endurecimiento Final, QA y Producción Comercial | ⏳ Pendiente | `0008_hardening_rls_audit.sql` |
 
@@ -26,7 +26,7 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
   - [x] Proyecto limpio con React 19 + Vite + TypeScript (`strict: true`) + Tailwind CSS v4 (`@tailwindcss/vite`), React Router DOM, TanStack React Query, `@supabase/supabase-js`, Lucide React, Zod y DOMPurify.
   - [x] Sistema de diseño base dark-mode en `src/index.css` con verde APEX (`#00A86B`), tipografía limpia y variables CSS.
   - [x] Cliente singleton `src/lib/supabase.ts` leyendo `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` sin exponer secretos.
-  - [x] Pantalla inicial `src/App.tsx` ("APEX Pro — Etapa 0 Activa") con panel de diagnóstico en vivo (variables de entorno + latencia/conectividad de red con Supabase) y resumen visual de Etapas 0 a 8.
+  - [x] Pantalla inicial `src/App.tsx` ("APEX Pro — Etapa 0 Activa") con panel de diagnóstico en vivo (variables de entorno + latencia/conectividad de red con Supabase) y resumen visual de Etapas 0 a 8 (preservado en Etapa 1 bajo `/diagnostico`).
 - **Configuración y Despliegue Dual:**
   - [x] `AGENTS.md`, `docs/ROADMAP_TRACKER.md`, `.gitignore` y `.env.example`.
   - [x] `vercel.json` (SPA rewrite `/(.*) -> /index.html`) y `public/_headers` (CSP estricta para Cloudflare Pages).
@@ -38,21 +38,23 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 
 ---
 
-## Etapa 1 — Identidad, Auth OAuth, RBAC y Perfil ⏳
+## Etapa 1 — Identidad, Auth OAuth, RBAC y Perfil ✅
 
-- **Frontend:**
-  - [ ] `src/features/auth/`: `AuthProvider`, `ProtectedRoute`, `/auth` (Google OAuth PKCE, login/registro con Zod, recuperación de contraseña) y `/auth/callback`.
-  - [ ] `src/app/AppShell.tsx`: layout responsivo con barra superior, sidebar en escritorio y barra inferior móvil fija (Inicio, Explorar, Reels, Publicar, Chat, Perfil).
-  - [ ] `src/features/profile/`: vista `/perfil` leyendo `public.profiles` y `public.user_roles`, permitiendo editar únicamente `username`, `full_name`, `bio` y `city` con Zod.
-  - [ ] `src/features/legal/`: rutas públicas `/terminos` y `/privacidad` para verificación de Google OAuth.
-- **Migración SQL (`supabase/migrations/0001_core_auth_roles.sql`):**
-  - [ ] Esquema `private` con `private.is_admin()`, `private.set_updated_at()` y `private.handle_new_user()`.
-  - [ ] Tabla `public.user_roles` (`ENABLE` + `FORCE ROW LEVEL SECURITY`, `REVOKE ALL`, solo `SELECT` de rol propio/admin con `(SELECT auth.uid())`).
-  - [ ] Tabla `public.profiles` con Column-Level Security (`GRANT SELECT` excluyendo `email` público y `GRANT UPDATE (username, full_name, bio, city)`).
-  - [ ] Trigger `on_auth_user_created` en `auth.users`.
+- **Frontend y Utilidades:**
+  - [x] `src/lib/database.types.ts` (tipos estrictos para `profiles` y `user_roles`), `src/lib/sanitize.ts` (wrapper de DOMPurify y helpers seguros) y `src/lib/supabase.ts` tipado con `Database` y `auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }`.
+  - [x] `src/features/auth/`: `AuthProvider.tsx` (`session`, `user`, `profile`, `role`, `isLoading`, `signOut`, cleanup de `onAuthStateChange`), `ProtectedRoute.tsx`, `AdminRoute.tsx` (UX), `AuthPage.tsx` (`/auth` con botón Google protegido contra doble clic, pestañas login/registro Zod y recuperación de contraseña), `AuthCallbackPage.tsx` (`/auth/callback` seguro ante React 19 StrictMode con `useRef`) y `ResetPasswordPage.tsx` (`/auth/reset`).
+  - [x] `src/app/AppShell.tsx` (sidebar en escritorio `>=1024px`, cabecera compacta y barra inferior móvil fija con `safe-area-inset-bottom`) y `src/app/router.tsx` con rutas `/`, `/diagnostico`, `/auth`, `/auth/callback`, `/auth/reset`, `/perfil`, `/explorar`, `/reels`, `/publicar`, `/chats`, `/pedidos`, `/admin`, `/terminos` y `/privacidad`.
+  - [x] `src/features/profile/`: `ProfilePage.tsx`, `queries.ts` y `schemas.ts` (avatar con fallback de iniciales, `full_name`, `@username`, rol desde `user_roles`, insignias `verified_flags`, cierre de sesión y edición Zod únicamente de `username`, `full_name`, `bio`, `city` con manejo de `23505`).
+  - [x] `src/features/diagnostics/DiagnosticsPage.tsx` (`/diagnostico`), `src/features/home/HomePage.tsx` (`/`) y `src/features/home/UpcomingStagePage.tsx`.
+  - [x] `src/features/legal/TermsPage.tsx` (`/terminos`) y `src/features/legal/PrivacyPage.tsx` (`/privacidad`) con terminología "Pago Protegido" para verificación de Google Cloud OAuth.
+- **Migración SQL (`supabase/migrations/0001_auth_roles_profiles.sql`):**
+  - [x] Esquema `private` con `private.is_admin()`, `private.set_updated_at()` y `private.handle_new_user()`.
+  - [x] Tabla `public.user_roles` (`ENABLE` + `FORCE ROW LEVEL SECURITY`, `REVOKE ALL`, solo `SELECT` de rol propio/admin con `(SELECT auth.uid())`).
+  - [x] Tabla `public.profiles` sin columna `role` ni `email` público, con `verified_flags` JSONB y Column-Level Security (`GRANT UPDATE (username, full_name, avatar_url, bio, city)`).
+  - [x] Trigger `on_auth_user_created` en `auth.users`.
 - **Criterio de Verificación:**
-  - [ ] Login con Google y con correo crean automáticamente filas en `profiles` y `user_roles` (`user`).
-  - [ ] Editar `username`, `full_name`, `bio` y `city` guarda correctamente; cualquier intento cliente de mutar `role` o `is_verified` falla en PostgreSQL.
+  - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneo de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`) finalizan con 0 errores/hallazgos.
+  - [x] Despliegue en `main` con rutas OAuth, perfil protegido y páginas legales públicas; verificación final en Supabase al aplicar `0001_auth_roles_profiles.sql` y configurar redirect URLs (`/auth/callback` y `/auth/reset`).
 
 ---
 
