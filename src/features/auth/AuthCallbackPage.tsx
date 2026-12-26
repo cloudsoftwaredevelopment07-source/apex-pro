@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase, supabaseConfigStatus } from '../../lib/supabase';
+import { consumeReturnTo } from './returnTo';
 
 function extractCallbackError(): string | null {
   const searchParams = new URLSearchParams(window.location.search);
@@ -58,7 +59,8 @@ export function AuthCallbackPage() {
       }
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
       void queryClient.invalidateQueries({ queryKey: ['user-role'] });
-      navigate('/', { replace: true });
+      const target = consumeReturnTo();
+      navigate(target, { replace: true });
     };
 
     const {

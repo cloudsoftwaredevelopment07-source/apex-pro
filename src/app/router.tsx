@@ -1,7 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import {
-  Compass,
-  Film,
   MessageCircle,
   Package,
   ShieldCheck,
@@ -12,6 +10,8 @@ import { AuthCallbackPage } from '../features/auth/AuthCallbackPage';
 import { AuthPage } from '../features/auth/AuthPage';
 import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
+import { ExplorePage } from '../features/catalog/ExplorePage';
+import { ProductDetailPage } from '../features/catalog/ProductDetailPage';
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage';
 import { HomePage } from '../features/home/HomePage';
 import { UpcomingStagePage } from '../features/home/UpcomingStagePage';
@@ -20,6 +20,7 @@ import { TermsPage } from '../features/legal/TermsPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { EditProductPage } from '../features/publish/EditProductPage';
 import { PublishPage } from '../features/publish/PublishPage';
+import { ReelsPage } from '../features/reels/ReelsPage';
 
 export const router = createBrowserRouter([
   {
@@ -56,19 +57,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'explorar',
-        element: (
-          <UpcomingStagePage
-            title="Explorar catálogo"
-            stageLabel="Etapa 3"
-            description="Búsqueda avanzada con debounce, filtros combinables, paginación por cursor y vista detallada de cada publicación."
-            highlights={[
-              'Búsqueda segura sin inyección de comodines.',
-              'Ficha detallada con galería foto/video y acciones directas a chat y pedido.',
-              'Catálogo base ya activo en la página de Inicio.',
-            ]}
-            icon={Compass}
-          />
-        ),
+        element: <ExplorePage />,
+      },
+      {
+        path: 'p/:slug',
+        element: <ProductDetailPage />,
       },
       {
         path: 'publicar',
@@ -88,19 +81,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'reels',
-        element: (
-          <UpcomingStagePage
-            title="Reels de producto"
-            stageLabel="Etapa 4"
-            description="Experiencia vertical en pantalla completa para descubrir artículos en video con reproducción automática optimizada."
-            highlights={[
-              'Scroll-snap vertical con IntersectionObserver y control global de audio.',
-              'Accesos directos al producto y al chat con el vendedor.',
-              'Migración planificada: 0004_reels_discovery_indexes.sql.',
-            ]}
-            icon={Film}
-          />
-        ),
+        element: <ReelsPage />,
       },
       {
         path: 'chats',

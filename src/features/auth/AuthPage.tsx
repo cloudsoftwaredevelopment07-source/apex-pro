@@ -14,6 +14,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 import {
+  consumeReturnTo,
+  peekReturnTo,
+  sanitizeReturnTo,
+  saveReturnTo,
+} from './returnTo';
+import {
   getPasswordStrength,
   loginSchema,
   registerSchema,
@@ -64,8 +70,8 @@ export function AuthPage() {
   const location = useLocation();
   const state = location.state as LocationState | null;
   const fromPath = state?.from?.pathname
-    ? `${state.from.pathname}${state.from.search ?? ''}`
-    : '/';
+    ? sanitizeReturnTo(`${state.from.pathname}${state.from.search ?? ''}`)
+    : (peekReturnTo() ?? '/');
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [fullName, setFullName] = useState('');
@@ -89,9 +95,11 @@ export function AuthPage() {
 
   useEffect(() => {
     if (!isLoading && user) {
-      navigate(fromPath, { replace: true });
+      const target = state?.from?.pathname ? fromPath : consumeReturnTo();
+      if (state?.from?.pathname) consumeReturnTo();
+      navigate(target, { replace: true });
     }
-  }, [isLoading, user, navigate, fromPath]);
+  }, [isLoading, user, navigate, fromPath, state?.from?.pathname]);
 
   const strength = getPasswordStrength(password);
 
@@ -109,6 +117,7 @@ export function AuthPage() {
     setFormError(null);
     setFormSuccess(null);
     setIsGoogleLoading(true);
+    saveReturnTo(fromPath);
 
     const result = await signInWithGoogle();
     if (result.error) {

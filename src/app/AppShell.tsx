@@ -61,9 +61,12 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const isReelsRoute = location.pathname === '/reels';
   const currentTitle = location.pathname.startsWith('/editar/')
     ? 'Editar publicación'
-    : (ROUTE_TITLES[location.pathname] ?? 'APEX Pro');
+    : location.pathname.startsWith('/p/')
+      ? 'Detalle del producto'
+      : (ROUTE_TITLES[location.pathname] ?? 'APEX Pro');
   const avatarSrc = isSafeUrl(profile?.avatar_url) ? profile?.avatar_url : null;
   const displayName =
     profile?.full_name?.trim() || profile?.username?.trim() || user?.email || 'Cuenta';
@@ -204,70 +207,78 @@ export function AppShell() {
       </aside>
 
       {/* Main Column */}
-      <div className="flex min-h-screen flex-1 flex-col">
+      <div
+        className={
+          isReelsRoute
+            ? 'flex h-[100dvh] flex-1 flex-col overflow-hidden'
+            : 'flex min-h-screen flex-1 flex-col'
+        }
+      >
         {/* Top Header */}
-        <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface-elevated/90 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 lg:h-16">
-            <div className="flex items-center gap-3">
-              <Link to="/" className="flex items-center gap-2 lg:hidden">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-apex-500 font-display text-base font-extrabold text-surface-base">
-                  A
-                </span>
-                <span className="font-display text-base font-bold tracking-tight">
-                  APEX <span className="text-apex-400">Pro</span>
-                </span>
-              </Link>
-              <span className="hidden font-display text-base font-semibold text-text-primary lg:inline">
-                {currentTitle}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              {user ? (
-                <>
-                  <Link
-                    to="/perfil"
-                    className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-muted px-2.5 py-1.5 text-sm font-medium text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover sm:px-3"
-                  >
-                    {avatarSrc ? (
-                      <img
-                        src={avatarSrc}
-                        alt={displayName}
-                        referrerPolicy="no-referrer"
-                        className="h-6 w-6 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-apex-500/20 text-xs font-bold text-apex-400">
-                        {userInitial}
-                      </span>
-                    )}
-                    <span className="hidden max-w-[160px] truncate sm:inline">
-                      {displayName}
-                    </span>
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void handleSignOut()}
-                    aria-label="Cerrar sesión"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border-subtle text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary lg:hidden"
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </>
-              ) : (
-                <Link
-                  to="/auth"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-apex-500 px-3.5 text-sm font-semibold text-surface-base transition-colors hover:bg-apex-600"
-                >
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span>Entrar</span>
+        {!isReelsRoute && (
+          <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface-elevated/90 backdrop-blur-md">
+            <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 lg:h-16">
+              <div className="flex items-center gap-3">
+                <Link to="/" className="flex items-center gap-2 lg:hidden">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-apex-500 font-display text-base font-extrabold text-surface-base">
+                    A
+                  </span>
+                  <span className="font-display text-base font-bold tracking-tight">
+                    APEX <span className="text-apex-400">Pro</span>
+                  </span>
                 </Link>
-              )}
-            </div>
-          </div>
-        </header>
+                <span className="hidden font-display text-base font-semibold text-text-primary lg:inline">
+                  {currentTitle}
+                </span>
+              </div>
 
-        {!isConfigured && configError && (
+              <div className="flex items-center gap-2.5">
+                {user ? (
+                  <>
+                    <Link
+                      to="/perfil"
+                      className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-muted px-2.5 py-1.5 text-sm font-medium text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover sm:px-3"
+                    >
+                      {avatarSrc ? (
+                        <img
+                          src={avatarSrc}
+                          alt={displayName}
+                          referrerPolicy="no-referrer"
+                          className="h-6 w-6 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-apex-500/20 text-xs font-bold text-apex-400">
+                          {userInitial}
+                        </span>
+                      )}
+                      <span className="hidden max-w-[160px] truncate sm:inline">
+                        {displayName}
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      aria-label="Cerrar sesión"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border-subtle text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary lg:hidden"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : (
+                  <Link
+                    to="/auth"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-apex-500 px-3.5 text-sm font-semibold text-surface-base transition-colors hover:bg-apex-600"
+                  >
+                    <LogIn className="h-4 w-4" aria-hidden="true" />
+                    <span>Entrar</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </header>
+        )}
+
+        {!isReelsRoute && !isConfigured && configError && (
           <div
             role="alert"
             className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 sm:px-6"
@@ -279,46 +290,54 @@ export function AppShell() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:py-8 lg:pb-10">
+        <main
+          className={
+            isReelsRoute
+              ? 'h-[100dvh] w-full flex-1 overflow-hidden p-0'
+              : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:py-8 lg:pb-10'
+          }
+        >
           <Outlet />
         </main>
       </div>
 
       {/* Fixed Mobile Bottom Navigation (< 1024px) */}
-      <nav
-        aria-label="Navegación móvil"
-        className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface-elevated/95 backdrop-blur-md lg:hidden"
-      >
-        <div className="grid grid-cols-6">
-          {MOBILE_NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors ${
-                  isActive
-                    ? 'text-apex-400'
-                    : 'text-text-muted hover:text-text-secondary'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={`flex h-7 w-10 items-center justify-center rounded-full transition-colors ${
-                      isActive ? 'bg-apex-500/15' : ''
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span className="truncate">{label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
+      {!isReelsRoute && (
+        <nav
+          aria-label="Navegación móvil"
+          className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface-elevated/95 backdrop-blur-md lg:hidden"
+        >
+          <div className="grid grid-cols-6">
+            {MOBILE_NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  `flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors ${
+                    isActive
+                      ? 'text-apex-400'
+                      : 'text-text-muted hover:text-text-secondary'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={`flex h-7 w-10 items-center justify-center rounded-full transition-colors ${
+                        isActive ? 'bg-apex-500/15' : ''
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="truncate">{label}</span>
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

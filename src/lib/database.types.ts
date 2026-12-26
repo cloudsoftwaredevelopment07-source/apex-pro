@@ -69,6 +69,8 @@ export type ProductRow = {
   status: ProductStatus;
   views_count: number;
   likes_count: number;
+  title_normalized: string;
+  search_vector: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -131,6 +133,66 @@ export type ProductMediaInsert = {
 
 export type ProductMediaUpdate = {
   sort_order?: number;
+};
+
+export type ProductLikeRow = {
+  user_id: string;
+  product_id: string;
+  created_at: string;
+};
+
+export type ProductLikeInsert = {
+  user_id: string;
+  product_id: string;
+  created_at?: string;
+};
+
+export type SearchProductRow = {
+  id: string;
+  slug: string;
+  title: string;
+  price_minor: number;
+  currency_code: string;
+  condition: ProductCondition;
+  city: string;
+  delivery_mode: DeliveryMode;
+  likes_count: number;
+  views_count: number;
+  created_at: string;
+  seller_id: string;
+  seller_username: string;
+  seller_avatar_url: string | null;
+  category_slug: string;
+  category_name: string;
+  cover_thumb_url: string | null;
+  cover_full_url: string | null;
+  has_video: boolean;
+  relevance: number;
+};
+
+export type ReelFeedRow = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  price_minor: number;
+  currency_code: string;
+  condition: ProductCondition;
+  city: string;
+  delivery_mode: DeliveryMode;
+  likes_count: number;
+  created_at: string;
+  seller_id: string;
+  seller_username: string;
+  seller_avatar_url: string | null;
+  category_slug: string;
+  category_name: string;
+  video_url: string | null;
+  poster_url: string | null;
+  video_duration_sec: number | null;
+  cover_full_url: string | null;
+  cover_thumb_url: string | null;
+  media_count: number;
 };
 
 export type Database = {
@@ -216,12 +278,57 @@ export type Database = {
           },
         ];
       };
+      product_likes: {
+        Row: ProductLikeRow;
+        Insert: ProductLikeInsert;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'product_likes_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'product_likes_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      search_products: {
+        Args: {
+          p_query?: string | null;
+          p_category_slug?: string | null;
+          p_condition?: string | null;
+          p_delivery_mode?: string | null;
+          p_min_price_minor?: number | null;
+          p_max_price_minor?: number | null;
+          p_sort?: string;
+          p_cursor_created_at?: string | null;
+          p_cursor_id?: string | null;
+          p_offset?: number;
+          p_limit?: number;
+        };
+        Returns: SearchProductRow[];
+      };
+      get_reels_feed: {
+        Args: {
+          p_only_videos?: boolean;
+          p_cursor_created_at?: string | null;
+          p_cursor_id?: string | null;
+          p_limit?: number;
+        };
+        Returns: ReelFeedRow[];
+      };
     };
     Enums: {
       [_ in never]: never;

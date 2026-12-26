@@ -11,7 +11,7 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 | **0** | Fundación Limpia y Diagnóstico | ✅ Completada | N/A (conectividad base) |
 | **1** | Identidad, Auth OAuth, RBAC y Perfil | ✅ Completada | `0001_auth_roles_profiles.sql` |
 | **2** | Catálogo Base, Publicación Foto-Primero y Pipeline Multimedia $0 | ✅ Completada | `0002_catalog_media.sql` |
-| **3** | Publicación Multimedia y Recortador de Video | ⏳ Pendiente | `0003_storage_product_media.sql` |
+| **3** | RLS Anon, Búsqueda ES, Ficha, Likes, Guest Gate y Reels 60 FPS | ✅ Completada | `0003_search_likes_discovery.sql` |
 | **4** | Reels Verticales y Carrusel de Descubrimiento | ⏳ Pendiente | `0004_reels_discovery_indexes.sql` |
 | **5** | Chat Privado en Tiempo Real y Adjuntos | ⏳ Pendiente | `0005_private_chat_realtime.sql` |
 | **6** | Carrito, Checkout Atómico y Pago Protegido (`BIGINT`) | ⏳ Pendiente | `0006_orders_escrow_rpcs.sql` |
@@ -78,17 +78,26 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 
 ---
 
-## Etapa 3 — Publicación Multimedia y Recortador de Video ⏳
+## Etapa 3 — RLS Anon, Búsqueda ES, Ficha, Likes, Guest Gate y Reels 60 FPS ✅
 
-- **Frontend:**
-  - [ ] `src/features/publish/`: formulario `/publicar` protegido con validación Zod y gestión hasta 10 medios (imágenes + videos).
-  - [ ] Recortador de video en cliente (`<canvas>` + `MediaRecorder`, ventana `15s–90s`, `PointerEvents` táctil/escritorio, cleanup de `URL.createObjectURL` y `rAF`).
-  - [ ] Listado de "Mis publicaciones" con edición y archivado.
-- **Migración SQL (`supabase/migrations/0003_storage_product_media.sql`):**
-  - [ ] Bucket `product-media` con límites de tamaño y MIME permitidos.
-  - [ ] Políticas RLS en `storage.objects` restringiendo escritura/borrado al prefijo `(SELECT auth.uid())::text`.
+- **Migración SQL (`supabase/migrations/0003_search_likes_discovery.sql`):**
+  - [x] Separación RLS por rol (`anon` vs `authenticated`) en `public.products` y `public.product_media` sin invocar `private` en políticas `anon`.
+  - [x] Extensiones `unaccent` + `pg_trgm`, configuración `public.es_sin_tildes`, columnas `title_normalized` / `search_vector`, trigger `private.products_sync_search()` e índices GIN.
+  - [x] Tabla `public.product_likes` + trigger atómico `private.sync_product_likes_count()` y RLS.
+  - [x] RPCs `SECURITY INVOKER`: `public.search_products(...)` y `public.get_reels_feed(...)`.
+  - [x] `src/lib/database.types.ts` actualizado en paridad estricta 1:1 y regla de separación RLS añadida a `AGENTS.md`.
+- **Experiencia Observador y Guest Gate:**
+  - [x] `src/shared/components/GuestGateModal.tsx` (`GuestGateModal` + `useGuestGate()`) con mensajes cercanos por acción y retorno seguro tras autenticación.
+  - [x] `src/features/auth/returnTo.ts`, `AuthPage.tsx` y `AuthCallbackPage.tsx` preservando `returnTo` seguro en `sessionStorage` para Google OAuth y correo.
+- **Búsqueda Inteligente, Ficha de Producto y Likes:**
+  - [x] `src/features/catalog/queries.ts`: `useSearchProductsInfiniteQuery` (cursor compuesto `(created_at, id)` en `recent` sin query y `offset` en búsqueda/orden precio), `useProductBySlugQuery`, `useProductLikesQuery` y `useToggleLikeMutation` optimista.
+  - [x] `src/features/catalog/ProductCard.tsx`, `ExplorePage.tsx` (`/explorar` con debounce 300 ms, URL compartible con `useSearchParams`, filtros combinables y skeletons) y `HomePage.tsx` (barra rápida hacia `/explorar?q=...`, acceso a `/reels` y `ProductCard`).
+  - [x] `src/features/catalog/ProductDetailPage.tsx` (`/p/:slug` con galería foto/video, desglose informativo Pago Protegido, tarjeta vendedor con `verified_flags`, compartir y avisos limpios de Etapa 4/5).
+- **Motor `/reels` a 60 FPS:**
+  - [x] `src/features/reels/queries.ts` y `ReelsPage.tsx` (`h-[100dvh]`, `scroll-snap-type: y mandatory`, `content-visibility: auto`, un único `IntersectionObserver` con `threshold: 0.65`, ventana RAM `[activeIndex - 1, activeIndex + 1]`, precarga con 3 slides restantes, filtro `Todos`/`Solo videos` y riel lateral alcanzable con el pulgar).
+  - [x] `AppShell.tsx` con layout full-bleed `100dvh` en `/reels` y rutas registradas en `router.tsx`.
 - **Criterio de Verificación:**
-  - [ ] Un vendedor puede recortar un video en móvil y escritorio, subir imágenes/video y editar su producto sin fugas de memoria ni permisos sobre archivos de terceros.
+  - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneo de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`) finalizan con 0 errores/hallazgos.
 
 ---
 

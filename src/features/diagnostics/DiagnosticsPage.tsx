@@ -52,11 +52,11 @@ const ROADMAP_STAGES: readonly RoadmapStage[] = [
   },
   {
     stage: 3,
-    title: 'Publicación Multimedia y Recortador de Video',
+    title: 'RLS Anon, Búsqueda ES, Ficha, Likes y Reels 60 FPS',
     summary:
-      'Subida de hasta 10 medios y recortador de video nativo (15s–90s) con políticas RLS en Storage.',
-    migration: '0003_storage_product_media.sql',
-    completed: false,
+      'Separación RLS anon/auth, búsqueda es_sin_tildes + pg_trgm, /p/:slug, Guest Gate y motor /reels a 60 FPS.',
+    migration: '0003_search_likes_discovery.sql',
+    completed: true,
   },
   {
     stage: 4,
