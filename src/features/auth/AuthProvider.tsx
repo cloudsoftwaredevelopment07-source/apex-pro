@@ -19,7 +19,7 @@ import {
 export const PROFILE_SELECT_COLUMNS =
   'id, username, full_name, avatar_url, bio, city, verified_flags, created_at, updated_at';
 
-export const USER_ROLE_SELECT_COLUMNS = 'user_id, role, assigned_at, updated_at';
+export const USER_ROLE_SELECT_COLUMNS = 'user_id, role, created_at';
 
 interface AuthActionResult {
   error: string | null;

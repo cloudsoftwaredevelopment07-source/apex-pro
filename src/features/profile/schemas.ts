@@ -5,15 +5,12 @@ export const profileUpdateSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .refine(
-      (val) => val === '' || (val.length >= 3 && val.length <= 30),
-      'El nombre de usuario debe tener entre 3 y 30 caracteres.',
-    )
-    .refine(
-      (val) => val === '' || /^[a-z0-9_]+$/.test(val),
+    .min(3, 'El nombre de usuario debe tener entre 3 y 32 caracteres.')
+    .max(32, 'El nombre de usuario debe tener entre 3 y 32 caracteres.')
+    .regex(
+      /^[a-z0-9_]+$/,
       'Usa solo letras minúsculas, números y guion bajo (_).',
-    )
-    .transform((val) => (val === '' ? null : val)),
+    ),
   full_name: z
     .string()
     .trim()

@@ -56,11 +56,6 @@ export function getRoleBadgeInfo(role: AppRole | null | undefined): {
         label: 'Moderador',
         className: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
       };
-    case 'seller':
-      return {
-        label: 'Vendedor',
-        className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
-      };
     default:
       return {
         label: 'Usuario',

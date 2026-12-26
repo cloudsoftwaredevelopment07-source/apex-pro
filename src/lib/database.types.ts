@@ -1,16 +1,14 @@
-export type AppRole = 'user' | 'seller' | 'moderator' | 'admin';
+export type AppRole = 'user' | 'moderator' | 'admin';
 
 export type VerifiedFlags = {
   email?: boolean;
   phone?: boolean;
   identity?: boolean;
-  seller?: boolean;
-  [key: string]: boolean | undefined;
 };
 
 export type ProfileRow = {
   id: string;
-  username: string | null;
+  username: string;
   full_name: string;
   avatar_url: string | null;
   bio: string;
@@ -21,7 +19,7 @@ export type ProfileRow = {
 };
 
 export type ProfileUpdate = {
-  username?: string | null;
+  username?: string;
   full_name?: string;
   avatar_url?: string | null;
   bio?: string;
@@ -31,8 +29,7 @@ export type ProfileUpdate = {
 export type UserRoleRow = {
   user_id: string;
   role: AppRole;
-  assigned_at: string;
-  updated_at: string;
+  created_at: string;
 };
 
 export type Database = {
@@ -42,7 +39,7 @@ export type Database = {
         Row: ProfileRow;
         Insert: {
           id: string;
-          username?: string | null;
+          username: string;
           full_name?: string;
           avatar_url?: string | null;
           bio?: string;
@@ -59,13 +56,10 @@ export type Database = {
         Insert: {
           user_id: string;
           role?: AppRole;
-          assigned_at?: string;
-          updated_at?: string;
+          created_at?: string;
         };
         Update: {
           role?: AppRole;
-          assigned_at?: string;
-          updated_at?: string;
         };
         Relationships: [];
       };
@@ -77,7 +71,7 @@ export type Database = {
       [_ in never]: never;
     };
     Enums: {
-      app_role: AppRole;
+      [_ in never]: never;
     };
     CompositeTypes: {
       [_ in never]: never;

@@ -13,7 +13,6 @@ import {
   Phone,
   Save,
   Shield,
-  Store,
   User as UserIcon,
 } from 'lucide-react';
 import type { VerifiedFlags } from '../../lib/database.types';
@@ -32,7 +31,6 @@ const VERIFICATION_BADGES: readonly VerificationBadge[] = [
   { key: 'email', label: 'Correo verificado', icon: Mail },
   { key: 'phone', label: 'Teléfono verificado', icon: Phone },
   { key: 'identity', label: 'Identidad verificada', icon: BadgeCheck },
-  { key: 'seller', label: 'Vendedor verificado', icon: Store },
 ];
 
 export function ProfilePage() {
@@ -62,9 +60,9 @@ export function ProfilePage() {
 
   const roleBadge = getRoleBadgeInfo(role);
 
-  const normalizedUsername = username.trim().toLowerCase() || null;
+  const normalizedUsername = username.trim().toLowerCase();
   const hasChanges = profile
-    ? normalizedUsername !== (profile.username ?? null) ||
+    ? normalizedUsername !== profile.username ||
       fullName.trim() !== (profile.full_name ?? '') ||
       bio.trim() !== (profile.bio ?? '') ||
       city.trim() !== (profile.city ?? '')
@@ -307,13 +305,14 @@ export function ProfilePage() {
                 <input
                   id="profile-username"
                   type="text"
+                  required
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value);
                     setSaveSuccess(false);
                   }}
                   placeholder="tu_usuario"
-                  maxLength={30}
+                  maxLength={32}
                   className="h-11 w-full rounded-xl border border-border-subtle bg-surface-base pr-4 pl-10 text-sm text-text-primary placeholder:text-text-muted transition-colors focus:border-apex-500 focus:outline-none"
                 />
               </div>
@@ -321,7 +320,7 @@ export function ProfilePage() {
                 <p className="mt-1.5 text-xs text-red-400">{fieldErrors.username}</p>
               ) : (
                 <p className="mt-1.5 text-xs text-text-muted">
-                  3–30 caracteres: minúsculas, números y guion bajo.
+                  3–32 caracteres: minúsculas, números y guion bajo.
                 </p>
               )}
             </div>

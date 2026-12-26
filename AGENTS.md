@@ -53,8 +53,9 @@ Este documento constituye el contrato arquitectónico, de seguridad y de desplie
    - Habilitar siempre `ALTER TABLE public.<tabla> ENABLE ROW LEVEL SECURITY;` y `FORCE ROW LEVEL SECURITY;`.
    - Ejecutar `REVOKE ALL ON TABLE public.<tabla> FROM PUBLIC, anon, authenticated;` previo a otorgar permisos mínimos (y Column-Level Security en `GRANT SELECT (...)` / `GRANT UPDATE (...)` cuando aplique).
    - Usar siempre subselect escalar **`(SELECT auth.uid())`** dentro de políticas RLS para optimización *initPlan*.
-2. **Esquema `private`:** Alojar funciones privilegiadas y triggers (`private.is_admin()`, `private.handle_new_user()`, `private.set_updated_at()`) en el esquema `private` con acceso revocado a `PUBLIC, anon, authenticated`.
-3. **Canales Realtime siempre privados y con cleanup obligatorio:**
+2. **Paridad SQL estricta:** Nunca alterar nombres de columnas, tipos ni políticas definidas en las migraciones entregadas; `src/lib/database.types.ts` debe coincidir exactamente con el SQL aplicado en Supabase.
+3. **Esquema `private`:** Alojar funciones privilegiadas y triggers (`private.is_admin()`, `private.handle_new_user()`, `private.set_updated_at()`) en el esquema `private` con `REVOKE ALL ON SCHEMA private FROM PUBLIC;` y `GRANT USAGE ON SCHEMA private TO authenticated, service_role;` (indispensable para evaluar `(SELECT private.is_admin())` en políticas RLS), revocando siempre `EXECUTE` sobre triggers internos (`private.handle_new_user()`, `private.set_updated_at()`) a `PUBLIC, anon, authenticated`.
+4. **Canales Realtime siempre privados y con cleanup obligatorio:**
    - Crear cada canal con `{ config: { private: true } }` y autorización en PostgreSQL.
    - Limpiar obligatoriamente en el retorno de `useEffect`:
      ```ts
