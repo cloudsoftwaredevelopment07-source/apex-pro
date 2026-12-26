@@ -1,7 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import {
   MessageCircle,
-  Package,
   ShieldCheck,
 } from 'lucide-react';
 import { AppShell } from './AppShell';
@@ -12,11 +11,14 @@ import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { ExplorePage } from '../features/catalog/ExplorePage';
 import { ProductDetailPage } from '../features/catalog/ProductDetailPage';
+import { CartPage } from '../features/checkout/CartPage';
+import { CheckoutPage } from '../features/checkout/CheckoutPage';
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage';
 import { HomePage } from '../features/home/HomePage';
 import { UpcomingStagePage } from '../features/home/UpcomingStagePage';
 import { PrivacyPage } from '../features/legal/PrivacyPage';
 import { TermsPage } from '../features/legal/TermsPage';
+import { OrdersPage } from '../features/orders/OrdersPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { EditProductPage } from '../features/publish/EditProductPage';
 import { PublishPage } from '../features/publish/PublishPage';
@@ -104,19 +106,23 @@ export const router = createBrowserRouter([
         element: <Navigate to="/chats" replace />,
       },
       {
+        path: 'carrito',
+        element: <CartPage />,
+      },
+      {
+        path: 'checkout',
+        element: (
+          <ProtectedRoute>
+            <CheckoutPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: 'pedidos',
         element: (
-          <UpcomingStagePage
-            title="Pedidos y Pago Protegido"
-            stageLabel="Etapa 6"
-            description="Gestión unificada de compras y ventas con checkout atómico en servidor y montos enteros (BIGINT amount_minor)."
-            highlights={[
-              'Comisión 15% APEX / 85% vendedor calculada exclusivamente vía RPCs SECURITY DEFINER.',
-              'Confirmación de entrega protegida con máquina de estados en PostgreSQL.',
-              'Migración planificada: 0006_orders_escrow_rpcs.sql.',
-            ]}
-            icon={Package}
-          />
+          <ProtectedRoute>
+            <OrdersPage />
+          </ProtectedRoute>
         ),
       },
       {

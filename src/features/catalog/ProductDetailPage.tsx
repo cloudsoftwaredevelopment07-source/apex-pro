@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
   Share2,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Tag,
   Truck,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import {
 import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
 import { GuestGateModal, useGuestGate } from '../../shared/components/GuestGateModal';
 import { useAuth } from '../auth/AuthProvider';
+import { useCart } from '../checkout/CartContext';
 import { CONDITION_LABELS, DELIVERY_LABELS, STATUS_LABELS } from '../publish/schemas';
 import {
   useProductBySlugQuery,
@@ -37,7 +39,9 @@ import {
 
 export function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
   const { user } = useAuth();
+  const { addItem } = useCart();
   const guestGate = useGuestGate();
 
   const productQuery = useProductBySlugQuery(slug);
@@ -46,13 +50,15 @@ export function ProductDetailPage() {
 
   const [selectedMediaIdx, setSelectedMediaIdx] = useState(0);
   const [shareToast, setShareToast] = useState<string | null>(null);
-  const [stageNotice, setStageNotice] = useState<'buy' | 'chat' | null>(null);
+  const [cartToast, setCartToast] = useState(false);
+  const [chatNotice, setChatNotice] = useState(false);
 
   const product = productQuery.data;
 
   useEffect(() => {
     setSelectedMediaIdx(0);
-    setStageNotice(null);
+    setChatNotice(false);
+    setCartToast(false);
   }, [slug]);
 
   useEffect(() => {
@@ -68,6 +74,12 @@ export function ProductDetailPage() {
     const timer = window.setTimeout(() => setShareToast(null), 2600);
     return () => window.clearTimeout(timer);
   }, [shareToast]);
+
+  useEffect(() => {
+    if (!cartToast) return;
+    const timer = window.setTimeout(() => setCartToast(false), 3800);
+    return () => window.clearTimeout(timer);
+  }, [cartToast]);
 
   if (productQuery.isLoading) {
     return (
@@ -177,12 +189,43 @@ export function ProductDetailPage() {
     }
   }
 
+  function addProductToCart() {
+    const coverMedia =
+      mediaList.find((m) => m.media_type === 'image') ?? mediaList[0] ?? null;
+    addItem({
+      productId: product!.id,
+      slug: product!.slug,
+      title: product!.title,
+      priceMinor: product!.price_minor,
+      currencyCode: product!.currency_code,
+      stockQty: Math.max(1, product!.stock_qty),
+      sellerId: product!.seller_id,
+      sellerUsername: seller?.username || 'vendedor',
+      coverThumbUrl:
+        coverMedia?.thumb_url ?? coverMedia?.poster_url ?? coverMedia?.full_url ?? null,
+      productDeliveryMode: product!.delivery_mode,
+      quantity: 1,
+    });
+  }
+
   function handleBuyClick() {
     if (!user) {
       guestGate.openGate('buy');
       return;
     }
-    setStageNotice('buy');
+    if (product!.status !== 'active' || product!.stock_qty < 1) return;
+    addProductToCart();
+    navigate('/checkout');
+  }
+
+  function handleAddToCartClick() {
+    if (!user) {
+      guestGate.openGate('buy');
+      return;
+    }
+    if (product!.status !== 'active' || product!.stock_qty < 1) return;
+    addProductToCart();
+    setCartToast(true);
   }
 
   function handleChatClick() {
@@ -190,7 +233,7 @@ export function ProductDetailPage() {
       guestGate.openGate('chat');
       return;
     }
-    setStageNotice('chat');
+    setChatNotice(true);
   }
 
   return (
@@ -474,6 +517,10 @@ export function ProductDetailPage() {
                   <Edit3 className="h-4 w-4" aria-hidden="true" />
                   Editar publicación
                 </Link>
+              ) : product.status !== 'active' || product.stock_qty < 1 ? (
+                <div className="rounded-xl border border-border-strong bg-surface-muted px-4 py-3 text-center text-sm font-medium text-text-muted">
+                  Artículo no disponible para compra
+                </div>
               ) : (
                 <>
                   <button
@@ -484,6 +531,16 @@ export function ProductDetailPage() {
                   >
                     <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                     Comprar con Pago Protegido
+                  </button>
+
+                  <button
+                    id="product-add-cart-btn"
+                    type="button"
+                    onClick={handleAddToCartClick}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-apex-500/40 bg-apex-500/10 px-5 text-sm font-semibold text-apex-400 transition-colors hover:bg-apex-500/20"
+                  >
+                    <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                    Agregar al carrito
                   </button>
 
                   <button
@@ -499,16 +556,32 @@ export function ProductDetailPage() {
               )}
             </div>
 
-            {stageNotice && (
+            {cartToast && (
+              <div
+                role="status"
+                className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-apex-500/35 bg-apex-500/10 p-3 text-xs text-emerald-100"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Check className="h-4 w-4 shrink-0 text-apex-400" aria-hidden="true" />
+                  Agregado al carrito
+                </span>
+                <Link
+                  to="/carrito"
+                  className="shrink-0 font-semibold text-apex-400 underline underline-offset-2 hover:text-apex-300"
+                >
+                  Ir al carrito
+                </Link>
+              </div>
+            )}
+
+            {chatNotice && (
               <div
                 role="status"
                 className="mt-3 flex items-start gap-2.5 rounded-xl border border-apex-500/35 bg-apex-500/10 p-3 text-xs text-emerald-100"
               >
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-apex-400" aria-hidden="true" />
                 <span>
-                  {stageNotice === 'buy'
-                    ? 'El Checkout atómico y Pago Protegido se activarán en la Etapa 4.'
-                    : 'El Chat privado en tiempo real con el vendedor se activará en la Etapa 5.'}
+                  El Chat privado en tiempo real con el vendedor se activará en la Etapa 5.
                 </span>
               </div>
             )}

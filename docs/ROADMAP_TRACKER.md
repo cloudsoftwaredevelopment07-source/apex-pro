@@ -12,9 +12,9 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 | **1** | Identidad, Auth OAuth, RBAC y Perfil | ✅ Completada | `0001_auth_roles_profiles.sql` |
 | **2** | Catálogo Base, Publicación Foto-Primero y Pipeline Multimedia $0 | ✅ Completada | `0002_catalog_media.sql` |
 | **3** | RLS Anon, Búsqueda ES, Ficha, Likes, Guest Gate y Reels 60 FPS | ✅ Completada | `0003_search_likes_discovery.sql` |
-| **4** | Reels Verticales y Carrusel de Descubrimiento | ⏳ Pendiente | `0004_reels_discovery_indexes.sql` |
+| **4** | Carrito Multi-Vendedor, Pago Protegido, Libro Mayor y QR/PIN | ✅ Completada | `0004_orders_ledger_qr.sql` |
 | **5** | Chat Privado en Tiempo Real y Adjuntos | ⏳ Pendiente | `0005_private_chat_realtime.sql` |
-| **6** | Carrito, Checkout Atómico y Pago Protegido (`BIGINT`) | ⏳ Pendiente | `0006_orders_escrow_rpcs.sql` |
+| **6** | Disputas, Reseñas y Pasarela Bancaria (Webhooks HMAC) | ⏳ Pendiente | `0006_disputes_reviews_payments.sql` |
 | **7** | Panel Administrativo, Moderación y Auditoría | ⏳ Pendiente | `0007_admin_moderation_audit.sql` |
 | **8** | Endurecimiento Final, QA y Producción Comercial | ⏳ Pendiente | `0008_hardening_rls_audit.sql` |
 
@@ -101,16 +101,23 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 
 ---
 
-## Etapa 4 — Reels Verticales y Carrusel de Descubrimiento ⏳
+## Etapa 4 — Hotfixes Etapa 3, Carrito Multi-Vendedor, Pago Protegido, Libro Mayor y QR/PIN ✅
 
-- **Frontend:**
-  - [ ] `src/features/reels/`: feed vertical `/reels` (`scroll-snap-type: y mandatory`, `IntersectionObserver`, barra de progreso con cleanup de `rAF`, control global de mute y paginación infinita).
-  - [ ] Carrusel de descubrimiento en inicio con recomendaciones basadas en `user_events`.
-- **Migración SQL (`supabase/migrations/0004_reels_discovery_indexes.sql`):**
-  - [ ] Índices parciales para productos activos con video (`video_url IS NOT NULL`).
-  - [ ] RPC o consulta optimizada de feed recomendado por usuario autenticado.
+- **Hotfixes de Etapa 3 y Reglas en `AGENTS.md`:**
+  - [x] Desambiguación PostgREST (`PGRST201`) en `src/features/publish/queries.ts` y `src/features/catalog/queries.ts` usando `profiles!products_seller_id_fkey`.
+  - [x] Validación en tiempo real de precio (`> $0.00`) y stock (`>= 1` entero) en `schemas.ts`, `ProductDetailsFormFields.tsx`, `PublishPage.tsx` y `EditProductPage.tsx` con bloqueo de caracteres inválidos y botones deshabilitados ante error.
+  - [x] Reglas permanentes agregadas en `AGENTS.md`: desambiguación `!constraint_name` en PostgREST y expresiones SQL (`COALESCE`, `GREATEST`, `LEAST`, `NULLIF`) sin prefijo `pg_catalog.`.
+  - [x] `Permissions-Policy: camera=(self)` en `public/_headers` y `vercel.json` para escaneo QR opcional (`BarcodeDetector`).
+- **Migración SQL (`supabase/migrations/0004_orders_ledger_qr.sql`):**
+  - [x] Copia literal 1:1 del SQL aplicado en Supabase: hotfix `private.products_sync_search()` sin `pg_catalog.` en `COALESCE`, extensión `pgcrypto`, tablas `checkout_groups`, `orders`, `order_items`, `order_pickup_secrets`, `ledger_accounts`, `journal_entries`, `postings` con triggers de inmutabilidad y balance cero diferido al COMMIT.
+  - [x] Bucket privado `order-proofs` y las 8 RPCs públicas (`create_checkout_atomic`, `confirm_sandbox_payment_atomic`, `cancel_pending_order_atomic`, `verify_pickup_pin_atomic`, `mark_order_shipped_atomic`, `mark_shipping_delivered_atomic`, `confirm_delivery_and_release_atomic`, `get_order_ledger_audit`) más `private.process_due_auto_releases()` y `pg_cron`.
+  - [x] `src/lib/database.types.ts` actualizado en paridad 1:1 estricta usando `type` aliases y `Relationships`.
+- **Frontend (`src/features/checkout/` y `src/features/orders/`):**
+  - [x] `CartContext.tsx` (intención visual en `localStorage`, validada con Zod), badge en `AppShell.tsx`, botones reales en `ProductDetailPage.tsx` y `ReelsPage.tsx`, y `/carrito` (`CartPage.tsx`) agrupando por vendedor/modalidad.
+  - [x] `/checkout` (`CheckoutPage.tsx`, protegida) llamando `create_checkout_atomic` y paso **Modo Sandbox Beta** (`confirm_sandbox_payment_atomic`).
+  - [x] `/pedidos` (`OrdersPage.tsx`, protegida) con tarjeta **Balance en Libro Mayor** (`-SUM(postings.amount_minor)` en `seller_payable`), pestañas Mis compras / Mis ventas, QR local (`qrcode`) + PIN de 6 dígitos (`PickupQrPanel.tsx`), verificador + escáner opcional (`PickupPinVerifier.tsx`), despacho con foto comprimida en `order-proofs` (`ShippingDispatchForm.tsx`), seguimiento con URL firmada y cuenta regresiva 48 h (`ShippingTrackingCard.tsx`), y modal de auditoría contable (`LedgerAuditModal.tsx`).
 - **Criterio de Verificación:**
-  - [ ] Autoplay estable en iOS/Android/Desktop respetando políticas de mute, solo un video reproduciéndose a la vez y limpieza total de observers al salir de `/reels`.
+  - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneo de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`, `escrow` en UI) finalizan con 0 errores/hallazgos.
 
 ---
 
@@ -128,17 +135,16 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 
 ---
 
-## Etapa 6 — Carrito, Checkout Atómico y Escrow (`BIGINT`) ⏳
+## Etapa 6 — Disputas, Reseñas y Pasarela Bancaria (Webhooks HMAC) ⏳
 
 - **Frontend:**
-  - [ ] `src/features/orders/`: rutas `/carrito`, `/checkout` y `/pedidos` (vista unificada de compras y ventas).
-  - [ ] Cero cálculos financieros definitivos en cliente; botón "Confirmar entrega" visible solo al comprador en órdenes `held`.
-- **Migración SQL (`supabase/migrations/0006_orders_escrow_rpcs.sql`):**
-  - [ ] Tablas `public.orders`, `public.order_items` y `public.escrow_ledger` con todos los importes en `BIGINT` (`*_minor`) y `CHECK (... >= 0)`.
-  - [ ] Revocación total de `INSERT`/`UPDATE`/`DELETE` directos en `orders`/`order_items`/`escrow_ledger`.
-  - [ ] RPCs `SECURITY DEFINER`: `create_order_from_cart`, `mark_order_held` (servidor/webhook), `confirm_order_delivery` (15% APEX / 85% vendedor) y `cancel_order`.
+  - [ ] Flujo de apertura y seguimiento de disputas dentro de `/pedidos` para compras con envío en ventana de 48 h.
+  - [ ] Reseñas y calificaciones verificadas post-compra entre comprador y vendedor.
+- **Migración SQL (`supabase/migrations/0006_disputes_reviews_payments.sql`):**
+  - [ ] Tablas `public.disputes`, `public.reviews` y registro idempotente de eventos de pasarela bancaria (`payment_webhook_events`).
+  - [ ] Edge Function verificando firma HMAC de la pasarela bancaria antes de confirmar pagos reales en el libro mayor.
 - **Criterio de Verificación:**
-  - [ ] Creación de orden y liberación de fondos son atómicas en PostgreSQL; manipular precios, cantidades o estados desde DevTools es imposible.
+  - [ ] Reembolsos y resoluciones registrados mediante asientos de reversión inmutables en el libro mayor de doble entrada.
 
 ---
 

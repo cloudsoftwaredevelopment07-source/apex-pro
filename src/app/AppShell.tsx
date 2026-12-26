@@ -11,9 +11,11 @@ import {
   Package,
   PlusSquare,
   ShieldCheck,
+  ShoppingCart,
   User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthProvider';
+import { useCart } from '../features/checkout/CartContext';
 import { isSafeUrl } from '../lib/sanitize';
 
 interface NavItem {
@@ -49,6 +51,8 @@ const ROUTE_TITLES: Record<string, string> = {
   '/reels': 'Reels',
   '/publicar': 'Publicar',
   '/chats': 'Chat privado',
+  '/carrito': 'Carrito',
+  '/checkout': 'Pago Protegido',
   '/pedidos': 'Pedidos',
   '/perfil': 'Mi perfil',
   '/admin': 'Administración',
@@ -58,6 +62,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 export function AppShell() {
   const { user, profile, role, isConfigured, configError, signOut } = useAuth();
+  const { totalCount } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -232,7 +237,32 @@ export function AppShell() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
+                <Link
+                  id="header-cart-link"
+                  to="/carrito"
+                  aria-label={`Carrito (${totalCount} ${totalCount === 1 ? 'artículo' : 'artículos'})`}
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border-subtle bg-surface-muted text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
+                >
+                  <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                  {totalCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-apex-500 px-1 font-mono text-[10px] font-bold text-surface-base shadow">
+                      {totalCount > 99 ? '99+' : totalCount}
+                    </span>
+                  )}
+                </Link>
+
+                {user && (
+                  <Link
+                    id="header-orders-link"
+                    to="/pedidos"
+                    aria-label="Mis pedidos"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border-subtle bg-surface-muted text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary lg:hidden"
+                  >
+                    <Package className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                )}
+
                 {user ? (
                   <>
                     <Link

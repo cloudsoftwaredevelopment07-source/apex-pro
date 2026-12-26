@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AlertCircle, Calculator, DollarSign, Info } from 'lucide-react';
 import type {
   CategoryRow,
@@ -14,6 +15,8 @@ import {
   DELIVERY_LABELS,
   DELIVERY_MODES,
   PRODUCT_CONDITIONS,
+  validateLivePriceUsd,
+  validateLiveStockQty,
 } from '../schemas';
 
 export interface ProductFormState {
@@ -46,8 +49,19 @@ export function ProductDetailsFormFields({
   onChange,
   disabled = false,
 }: ProductDetailsFormFieldsProps) {
+  const [priceTouched, setPriceTouched] = useState(false);
+
   const priceMinor = parseDollarsToMinor(values.priceUsd) ?? 0;
   const feePreview = calculateApexFeePreview(priceMinor);
+
+  const livePriceError =
+    priceTouched || values.priceUsd.trim() !== ''
+      ? validateLivePriceUsd(values.priceUsd)
+      : null;
+  const priceErrorMessage = fieldErrors.priceUsd ?? livePriceError;
+
+  const liveStockError = validateLiveStockQty(values.stock_qty);
+  const stockErrorMessage = fieldErrors.stock_qty ?? liveStockError;
 
   return (
     <section className="space-y-5 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
@@ -164,13 +178,29 @@ export function ProductDetailsFormFields({
               inputMode="decimal"
               disabled={disabled}
               value={values.priceUsd}
-              onChange={(e) => onChange('priceUsd', e.target.value)}
-              placeholder="0.00"
-              className="h-11 w-full rounded-xl border border-border-subtle bg-surface-base pr-4 pl-10 font-mono text-sm text-text-primary placeholder:text-text-muted focus:border-apex-500 focus:outline-none disabled:opacity-50"
+              onKeyDown={(e) => {
+                if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+                  e.preventDefault();
+                }
+              }}
+              onChange={(e) => {
+                const sanitized = e.target.value.replace(/[-+eE]/g, '');
+                onChange('priceUsd', sanitized);
+              }}
+              onBlur={() => setPriceTouched(true)}
+              placeholder="Ej. 25.00"
+              aria-invalid={Boolean(priceErrorMessage)}
+              className={`h-11 w-full rounded-xl border bg-surface-base pr-4 pl-10 font-mono text-sm text-text-primary placeholder:text-text-muted focus:outline-none disabled:opacity-50 ${
+                priceErrorMessage
+                  ? 'border-red-500/70 focus:border-red-400'
+                  : 'border-border-subtle focus:border-apex-500'
+              }`}
             />
           </div>
-          {fieldErrors.priceUsd && (
-            <p className="mt-1.5 text-xs text-red-400">{fieldErrors.priceUsd}</p>
+          {priceErrorMessage && (
+            <p role="alert" className="mt-1.5 text-xs text-red-400">
+              {priceErrorMessage}
+            </p>
           )}
         </div>
 
@@ -183,17 +213,38 @@ export function ProductDetailsFormFields({
           </label>
           <input
             id="product-stock"
-            type="number"
-            min={0}
-            max={9999}
-            step={1}
+            type="text"
+            inputMode="numeric"
             disabled={disabled}
             value={values.stock_qty}
-            onChange={(e) => onChange('stock_qty', e.target.value)}
-            className="h-11 w-full rounded-xl border border-border-subtle bg-surface-base px-4 font-mono text-sm text-text-primary focus:border-apex-500 focus:outline-none disabled:opacity-50"
+            onKeyDown={(e) => {
+              if (
+                e.key === '-' ||
+                e.key === '+' ||
+                e.key === '.' ||
+                e.key === ',' ||
+                e.key === 'e' ||
+                e.key === 'E'
+              ) {
+                e.preventDefault();
+              }
+            }}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/[^0-9]/g, '');
+              onChange('stock_qty', digits);
+            }}
+            placeholder="1"
+            aria-invalid={Boolean(stockErrorMessage)}
+            className={`h-11 w-full rounded-xl border bg-surface-base px-4 font-mono text-sm text-text-primary placeholder:text-text-muted focus:outline-none disabled:opacity-50 ${
+              stockErrorMessage
+                ? 'border-red-500/70 focus:border-red-400'
+                : 'border-border-subtle focus:border-apex-500'
+            }`}
           />
-          {fieldErrors.stock_qty && (
-            <p className="mt-1.5 text-xs text-red-400">{fieldErrors.stock_qty}</p>
+          {stockErrorMessage && (
+            <p role="alert" className="mt-1.5 text-xs text-red-400">
+              {stockErrorMessage}
+            </p>
           )}
         </div>
       </div>
@@ -238,7 +289,7 @@ export function ProductDetailsFormFields({
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
             Vista previa informativa en pantalla. Los importes definitivos se calculan
-            en PostgreSQL al procesar cada orden (Etapa 4).
+            atómicamente en PostgreSQL al procesar cada orden.
           </span>
         </p>
       </div>

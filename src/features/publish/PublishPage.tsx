@@ -21,7 +21,11 @@ import {
   type MediaDraftItem,
   type NewMediaDraftItem,
 } from './queries';
-import { productFormSchema } from './schemas';
+import {
+  productFormSchema,
+  validateLivePriceUsd,
+  validateLiveStockQty,
+} from './schemas';
 import { getActiveMediaAdapter } from './services/media.service';
 
 const DRAFT_STORAGE_KEY = 'apex_publish_draft_v1';
@@ -129,6 +133,26 @@ export function PublishPage() {
     value: ProductFormState[K],
   ) {
     setValues((prev) => ({ ...prev, [key]: value }));
+    if (key === 'priceUsd') {
+      const err = validateLivePriceUsd(String(value));
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        if (err) next.priceUsd = err;
+        else delete next.priceUsd;
+        return next;
+      });
+      return;
+    }
+    if (key === 'stock_qty') {
+      const err = validateLiveStockQty(String(value));
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        if (err) next.stock_qty = err;
+        else delete next.stock_qty;
+        return next;
+      });
+      return;
+    }
     if (fieldErrors[key]) {
       setFieldErrors((prev) => {
         const next = { ...prev };
@@ -225,6 +249,13 @@ export function PublishPage() {
   }
 
   const isBusy = createMutation.isPending;
+  const livePriceError = validateLivePriceUsd(values.priceUsd);
+  const liveStockError = validateLiveStockQty(values.stock_qty);
+  const hasInvalidNumericInput =
+    (values.priceUsd.trim() !== '' && livePriceError !== null) ||
+    Boolean(fieldErrors.priceUsd) ||
+    liveStockError !== null ||
+    Boolean(fieldErrors.stock_qty);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -288,7 +319,7 @@ export function PublishPage() {
         <button
           id="publish-draft-btn"
           type="button"
-          disabled={isBusy}
+          disabled={isBusy || hasInvalidNumericInput}
           onClick={() => void handleSave('draft')}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-muted px-5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -303,7 +334,7 @@ export function PublishPage() {
         <button
           id="publish-active-btn"
           type="button"
-          disabled={isBusy}
+          disabled={isBusy || hasInvalidNumericInput}
           onClick={() => void handleSave('active')}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-apex-500 px-6 text-sm font-semibold text-surface-base transition-colors hover:bg-apex-600 disabled:cursor-not-allowed disabled:opacity-50"
         >

@@ -22,7 +22,12 @@ import {
   useUpdateProductMutation,
   type MediaDraftItem,
 } from './queries';
-import { productFormSchema, STATUS_LABELS } from './schemas';
+import {
+  productFormSchema,
+  STATUS_LABELS,
+  validateLivePriceUsd,
+  validateLiveStockQty,
+} from './schemas';
 
 export function EditProductPage() {
   const { id } = useParams<{ id: string }>();
@@ -95,6 +100,26 @@ export function EditProductPage() {
     value: ProductFormState[K],
   ) {
     setValues((prev) => (prev ? { ...prev, [key]: value } : prev));
+    if (key === 'priceUsd') {
+      const err = validateLivePriceUsd(String(value));
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        if (err) next.priceUsd = err;
+        else delete next.priceUsd;
+        return next;
+      });
+      return;
+    }
+    if (key === 'stock_qty') {
+      const err = validateLiveStockQty(String(value));
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        if (err) next.stock_qty = err;
+        else delete next.stock_qty;
+        return next;
+      });
+      return;
+    }
     if (fieldErrors[key]) {
       setFieldErrors((prev) => {
         const next = { ...prev };
@@ -242,6 +267,10 @@ export function EditProductPage() {
   }
 
   const isBusy = updateMutation.isPending;
+  const hasInvalidNumericInput = values
+    ? validateLivePriceUsd(values.priceUsd) !== null ||
+      validateLiveStockQty(values.stock_qty) !== null
+    : false;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -304,9 +333,9 @@ export function EditProductPage() {
 
         <button
           type="button"
-          disabled={isBusy}
+          disabled={isBusy || hasInvalidNumericInput}
           onClick={() => void handleSave('draft')}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-muted px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover disabled:opacity-50"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-muted px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Save className="h-4 w-4" aria-hidden="true" />
           Guardar borrador
@@ -314,9 +343,9 @@ export function EditProductPage() {
 
         <button
           type="button"
-          disabled={isBusy}
+          disabled={isBusy || hasInvalidNumericInput}
           onClick={() => void handleSave('active')}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-apex-500 px-6 text-sm font-semibold text-surface-base transition-colors hover:bg-apex-600 disabled:opacity-50"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-apex-500 px-6 text-sm font-semibold text-surface-base transition-colors hover:bg-apex-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isBusy ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

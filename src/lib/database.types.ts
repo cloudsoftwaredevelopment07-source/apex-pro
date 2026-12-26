@@ -195,6 +195,186 @@ export type ReelFeedRow = {
   media_count: number;
 };
 
+export type CheckoutGroupStatus =
+  | 'pending_payment'
+  | 'paid'
+  | 'partially_refunded'
+  | 'refunded'
+  | 'cancelled';
+
+export type OrderStatus =
+  | 'pending_payment'
+  | 'paid_held'
+  | 'shipped'
+  | 'delivered_confirmed'
+  | 'disputed'
+  | 'released'
+  | 'refunded'
+  | 'cancelled';
+
+export type OrderDeliveryMode = 'pickup' | 'shipping';
+
+export type LedgerAccountType =
+  | 'asset'
+  | 'liability'
+  | 'revenue'
+  | 'seller_payable';
+
+export type JournalEntryType =
+  | 'payment_held'
+  | 'order_released'
+  | 'order_refunded'
+  | 'adjustment';
+
+export type OrderItemSnapshot = {
+  slug: string;
+  title: string;
+  brand: string;
+  condition: ProductCondition;
+  city: string;
+  cover_thumb_url: string | null;
+  cover_full_url: string | null;
+};
+
+export type CheckoutGroupRow = {
+  id: string;
+  buyer_id: string;
+  total_buyer_minor: number;
+  currency_code: string;
+  status: CheckoutGroupStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OrderRow = {
+  id: string;
+  order_number: string;
+  checkout_group_id: string;
+  buyer_id: string;
+  seller_id: string;
+  subtotal_minor: number;
+  buyer_fee_minor: number;
+  seller_fee_minor: number;
+  total_buyer_minor: number;
+  seller_net_minor: number;
+  currency_code: string;
+  delivery_mode: OrderDeliveryMode;
+  status: OrderStatus;
+  pickup_code_hash: string | null;
+  shipping_carrier: string | null;
+  shipping_tracking_code: string | null;
+  shipping_proof_path: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  auto_release_at: string | null;
+  released_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OrderItemRow = {
+  id: string;
+  order_id: string;
+  product_id: string;
+  quantity: number;
+  unit_price_minor: number;
+  line_total_minor: number;
+  product_snapshot: OrderItemSnapshot;
+  created_at: string;
+};
+
+export type OrderPickupSecretRow = {
+  order_id: string;
+  buyer_id: string;
+  pin_code: string;
+  qr_payload: string;
+  created_at: string;
+};
+
+export type LedgerAccountRow = {
+  id: string;
+  code: string;
+  owner_id: string | null;
+  account_type: LedgerAccountType;
+  currency_code: string;
+  created_at: string;
+};
+
+export type JournalEntryRow = {
+  id: string;
+  idempotency_key: string;
+  order_id: string | null;
+  entry_type: JournalEntryType;
+  description: string;
+  reversal_of_id: string | null;
+  created_at: string;
+};
+
+export type PostingRow = {
+  id: number;
+  journal_entry_id: string;
+  account_id: string;
+  currency_code: string;
+  amount_minor: number;
+  created_at: string;
+};
+
+export type CreateCheckoutItemInput = {
+  product_id: string;
+  quantity: number;
+  delivery_mode: OrderDeliveryMode;
+};
+
+export type CreateCheckoutAtomicResult = {
+  checkout_group_id: string;
+  order_ids: string[];
+  orders_count: number;
+  total_buyer_minor: number;
+};
+
+export type ConfirmSandboxPaymentResult = {
+  checkout_group_id: string;
+  status: 'paid';
+  orders_paid: number;
+};
+
+export type CancelPendingOrderResult = {
+  order_id: string;
+  status: 'cancelled';
+};
+
+export type ReleaseOrderFundsResult = {
+  order_id: string;
+  order_number: string;
+  status: 'released';
+  seller_net_minor: number;
+  journal_entry_id: string;
+};
+
+export type MarkOrderShippedResult = {
+  order_id: string;
+  status: 'shipped';
+  auto_release_at: string;
+};
+
+export type MarkShippingDeliveredResult = {
+  order_id: string;
+  status: 'delivered_confirmed';
+  auto_release_at: string;
+};
+
+export type OrderLedgerAuditRow = {
+  journal_entry_id: string;
+  entry_type: JournalEntryType;
+  description: string;
+  entry_created_at: string;
+  posting_id: number;
+  account_code: string;
+  account_type: LedgerAccountType;
+  currency_code: string;
+  amount_minor: number;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -299,6 +479,146 @@ export type Database = {
           },
         ];
       };
+      checkout_groups: {
+        Row: CheckoutGroupRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'checkout_groups_buyer_id_fkey';
+            columns: ['buyer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      orders: {
+        Row: OrderRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'orders_checkout_group_id_fkey';
+            columns: ['checkout_group_id'];
+            isOneToOne: false;
+            referencedRelation: 'checkout_groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'orders_buyer_id_fkey';
+            columns: ['buyer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'orders_seller_id_fkey';
+            columns: ['seller_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      order_items: {
+        Row: OrderItemRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'order_items_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: false;
+            referencedRelation: 'orders';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'order_items_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      order_pickup_secrets: {
+        Row: OrderPickupSecretRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'order_pickup_secrets_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: true;
+            referencedRelation: 'orders';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'order_pickup_secrets_buyer_id_fkey';
+            columns: ['buyer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ledger_accounts: {
+        Row: LedgerAccountRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'ledger_accounts_owner_id_fkey';
+            columns: ['owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      journal_entries: {
+        Row: JournalEntryRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'journal_entries_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: false;
+            referencedRelation: 'orders';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'journal_entries_reversal_of_id_fkey';
+            columns: ['reversal_of_id'];
+            isOneToOne: false;
+            referencedRelation: 'journal_entries';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      postings: {
+        Row: PostingRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'postings_journal_entry_id_fkey';
+            columns: ['journal_entry_id'];
+            isOneToOne: false;
+            referencedRelation: 'journal_entries';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'postings_account_id_currency_code_fkey';
+            columns: ['account_id', 'currency_code'];
+            isOneToOne: false;
+            referencedRelation: 'ledger_accounts';
+            referencedColumns: ['id', 'currency_code'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -328,6 +648,58 @@ export type Database = {
           p_limit?: number;
         };
         Returns: ReelFeedRow[];
+      };
+      create_checkout_atomic: {
+        Args: {
+          p_items: CreateCheckoutItemInput[];
+        };
+        Returns: CreateCheckoutAtomicResult;
+      };
+      confirm_sandbox_payment_atomic: {
+        Args: {
+          p_checkout_group_id: string;
+        };
+        Returns: ConfirmSandboxPaymentResult;
+      };
+      cancel_pending_order_atomic: {
+        Args: {
+          p_order_id: string;
+        };
+        Returns: CancelPendingOrderResult;
+      };
+      verify_pickup_pin_atomic: {
+        Args: {
+          p_order_id: string;
+          p_pin: string;
+        };
+        Returns: ReleaseOrderFundsResult;
+      };
+      mark_order_shipped_atomic: {
+        Args: {
+          p_order_id: string;
+          p_carrier: string;
+          p_tracking_code: string;
+          p_proof_path: string;
+        };
+        Returns: MarkOrderShippedResult;
+      };
+      mark_shipping_delivered_atomic: {
+        Args: {
+          p_order_id: string;
+        };
+        Returns: MarkShippingDeliveredResult;
+      };
+      confirm_delivery_and_release_atomic: {
+        Args: {
+          p_order_id: string;
+        };
+        Returns: ReleaseOrderFundsResult;
+      };
+      get_order_ledger_audit: {
+        Args: {
+          p_order_id: string;
+        };
+        Returns: OrderLedgerAuditRow[];
       };
     };
     Enums: {

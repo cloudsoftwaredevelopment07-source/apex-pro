@@ -7,7 +7,6 @@ import {
   ExternalLink,
   Film,
   Heart,
-  Info,
   Loader2,
   MapPin,
   Package,
@@ -27,6 +26,7 @@ import {
   useProductLikesQuery,
   useToggleLikeMutation,
 } from '../catalog/queries';
+import { useCart } from '../checkout/CartContext';
 import { CONDITION_LABELS } from '../publish/schemas';
 import { useReelsFeedInfiniteQuery } from './queries';
 
@@ -336,6 +336,7 @@ function ReelSlide({
 
 export function ReelsPage() {
   const { user } = useAuth();
+  const { addItem } = useCart();
   const navigate = useNavigate();
   const guestGate = useGuestGate();
 
@@ -343,7 +344,6 @@ export function ReelsPage() {
   const [isMuted, setIsMuted] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [shareCopiedId, setShareCopiedId] = useState<string | null>(null);
-  const [buyNotice, setBuyNotice] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -363,12 +363,6 @@ export function ReelsPage() {
     const timer = window.setTimeout(() => setShareCopiedId(null), 2200);
     return () => window.clearTimeout(timer);
   }, [shareCopiedId]);
-
-  useEffect(() => {
-    if (!buyNotice) return;
-    const timer = window.setTimeout(() => setBuyNotice(false), 3200);
-    return () => window.clearTimeout(timer);
-  }, [buyNotice]);
 
   // Reset to top when switching Todos / Solo videos filter
   useEffect(() => {
@@ -465,7 +459,20 @@ export function ReelsPage() {
       guestGate.openGate('buy');
       return;
     }
-    setBuyNotice(true);
+    addItem({
+      productId: reel.id,
+      slug: reel.slug,
+      title: reel.title,
+      priceMinor: reel.price_minor,
+      currencyCode: reel.currency_code,
+      stockQty: 1,
+      sellerId: reel.seller_id,
+      sellerUsername: reel.seller_username,
+      coverThumbUrl: reel.cover_thumb_url ?? reel.poster_url ?? reel.cover_full_url,
+      productDeliveryMode: reel.delivery_mode,
+      quantity: 1,
+    });
+    navigate('/checkout');
   }
 
   const activeReel = slides[activeIndex];
@@ -530,17 +537,6 @@ export function ReelsPage() {
           )}
         </button>
       </div>
-
-      {/* Stage 4 checkout notice toast */}
-      {buyNotice && (
-        <div
-          role="status"
-          className="absolute top-18 left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center gap-2 rounded-xl border border-apex-500/40 bg-surface-elevated/95 px-4 py-2.5 text-xs text-emerald-100 shadow-lg backdrop-blur-md"
-        >
-          <Info className="h-4 w-4 shrink-0 text-apex-400" aria-hidden="true" />
-          <span>El Checkout y Pago Protegido se activarán en la Etapa 4.</span>
-        </div>
-      )}
 
       {/* Feed container */}
       {reelsQuery.isLoading ? (

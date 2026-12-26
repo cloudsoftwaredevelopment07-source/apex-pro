@@ -65,6 +65,8 @@ Este documento constituye el contrato arquitectónico, de seguridad y de desplie
      };
      ```
    - Aplicar cleanup equivalente a `IntersectionObserver`, `requestAnimationFrame`, listeners globales y `URL.createObjectURL`.
+6. **Desambiguación PostgREST obligatoria:** Al incrustar tablas que tengan múltiples llaves foráneas en consultas `.select(...)` de PostgREST, usar siempre hints explícitos `!constraint_name` (por ejemplo `profiles!products_seller_id_fkey`, `profiles!orders_buyer_id_fkey`, `profiles!orders_seller_id_fkey`) para evitar errores `PGRST201`.
+7. **Expresiones SQL sin prefijo:** Nunca prefijar expresiones SQL (`COALESCE`, `GREATEST`, `LEAST`, `NULLIF`) con `pg_catalog.` dentro de funciones PostgreSQL con `SET search_path = ''`.
 
 ---
 

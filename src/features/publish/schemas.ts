@@ -58,14 +58,14 @@ export const productFormSchema = z.object({
   priceUsd: z
     .string()
     .trim()
-    .min(1, 'Ingresa un precio en USD.')
+    .min(1, 'Ingresa un precio mayor a $0.00')
     .refine((val) => parseDollarsToMinor(val) !== null, {
-      message: 'Ingresa un precio válido mayor a $0.00 (máx. 2 decimales).',
+      message: 'Ingresa un precio mayor a $0.00',
     }),
   stock_qty: z
-    .number({ message: 'Ingresa una cantidad válida.' })
+    .number({ message: 'Indica al menos 1 unidad disponible' })
     .int('El stock debe ser un número entero.')
-    .min(0, 'El stock no puede ser negativo.')
+    .min(1, 'Indica al menos 1 unidad disponible')
     .max(9999, 'El stock máximo permitido es 9999.'),
   city: z
     .string()
@@ -100,3 +100,22 @@ export function generateProductSlug(title: string): string {
 
   return `${safeBase}-${suffix}`.slice(0, 140);
 }
+
+export function validateLivePriceUsd(raw: string): string | null {
+  return parseDollarsToMinor(raw) === null
+    ? 'Ingresa un precio mayor a $0.00'
+    : null;
+}
+
+export function validateLiveStockQty(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!/^[1-9]\d*$/.test(trimmed)) {
+    return 'Indica al menos 1 unidad disponible';
+  }
+  const num = Number(trimmed);
+  if (!Number.isSafeInteger(num) || num > 9999) {
+    return 'El stock máximo permitido es 9999.';
+  }
+  return null;
+}
+

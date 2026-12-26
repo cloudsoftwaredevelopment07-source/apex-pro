@@ -62,7 +62,7 @@ const ACTIVE_PRODUCT_SELECT = `
   condition, price_minor, currency_code, stock_qty, city, delivery_mode,
   status, views_count, likes_count, created_at, updated_at,
   categories ( id, slug, name, icon ),
-  profiles ( username, full_name, avatar_url ),
+  profiles!products_seller_id_fkey ( username, full_name, avatar_url ),
   product_media ( id, product_id, media_type, full_url, thumb_url, poster_url, storage_key, size_bytes, duration_sec, sort_order, created_at )
 `;
 

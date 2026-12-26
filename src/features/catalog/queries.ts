@@ -119,7 +119,7 @@ const PRODUCT_DETAIL_SELECT = `
   status, views_count, likes_count, title_normalized, search_vector,
   created_at, updated_at,
   categories ( id, slug, name, icon ),
-  profiles ( id, username, full_name, avatar_url, city, verified_flags, created_at ),
+  profiles!products_seller_id_fkey ( id, username, full_name, avatar_url, city, verified_flags, created_at ),
   product_media ( id, product_id, media_type, full_url, thumb_url, poster_url, storage_key, size_bytes, duration_sec, sort_order, created_at )
 `;
 

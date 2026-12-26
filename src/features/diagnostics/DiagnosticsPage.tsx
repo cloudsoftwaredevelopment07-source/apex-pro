@@ -60,11 +60,11 @@ const ROADMAP_STAGES: readonly RoadmapStage[] = [
   },
   {
     stage: 4,
-    title: 'Reels Verticales y Descubrimiento',
+    title: 'Checkout Multi-Vendedor, Libro Mayor y QR/PIN',
     summary:
-      'Feed vertical full-viewport con scroll-snap, IntersectionObserver y carrusel recomendado.',
-    migration: '0004_reels_discovery_indexes.sql',
-    completed: false,
+      'Carrito multi-vendedor, Pago Protegido con doble entrada inmutable, QR/PIN presencial, foto de envío 48 h y hotfixes Etapa 3.',
+    migration: '0004_orders_ledger_qr.sql',
+    completed: true,
   },
   {
     stage: 5,
@@ -76,10 +76,10 @@ const ROADMAP_STAGES: readonly RoadmapStage[] = [
   },
   {
     stage: 6,
-    title: 'Carrito, Checkout Atómico y Pago Protegido',
+    title: 'Disputas, Reseñas y Pasarela Bancaria',
     summary:
-      'Órdenes multi-vendedor en BIGINT (amount_minor) y comisión 15%/85% calculada vía RPCs SECURITY DEFINER.',
-    migration: '0006_orders_escrow_rpcs.sql',
+      'Resolución de disputas, reputación verificada y conexión bancaria en producción vía webhooks HMAC.',
+    migration: '0006_disputes_reviews_payments.sql',
     completed: false,
   },
   {
