@@ -4,7 +4,6 @@ import {
   Film,
   MessageCircle,
   Package,
-  PlusSquare,
   ShieldCheck,
 } from 'lucide-react';
 import { AppShell } from './AppShell';
@@ -19,6 +18,8 @@ import { UpcomingStagePage } from '../features/home/UpcomingStagePage';
 import { PrivacyPage } from '../features/legal/PrivacyPage';
 import { TermsPage } from '../features/legal/TermsPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
+import { EditProductPage } from '../features/publish/EditProductPage';
+import { PublishPage } from '../features/publish/PublishPage';
 
 export const router = createBrowserRouter([
   {
@@ -58,12 +59,12 @@ export const router = createBrowserRouter([
         element: (
           <UpcomingStagePage
             title="Explorar catálogo"
-            stageLabel="Etapa 2"
-            description="Catálogo completo de productos activos con búsqueda segura, filtros por categoría y precios formateados desde enteros en PostgreSQL."
+            stageLabel="Etapa 3"
+            description="Búsqueda avanzada con debounce, filtros combinables, paginación por cursor y vista detallada de cada publicación."
             highlights={[
-              'Búsqueda con debounce y filtros por categoría sin inyección de comodines.',
-              'Ficha detallada con galería multimedia y registro de vistas vía RPC.',
-              'Migración planificada: 0002_catalog_products.sql.',
+              'Búsqueda segura sin inyección de comodines.',
+              'Ficha detallada con galería foto/video y acciones directas a chat y pedido.',
+              'Catálogo base ya activo en la página de Inicio.',
             ]}
             icon={Compass}
           />
@@ -72,17 +73,17 @@ export const router = createBrowserRouter([
       {
         path: 'publicar',
         element: (
-          <UpcomingStagePage
-            title="Publicar producto"
-            stageLabel="Etapa 3"
-            description="Herramienta de publicación para vendedores con soporte multimedia y recortador de video integrado antes de subir a Supabase Storage."
-            highlights={[
-              'Hasta 10 medios por publicación con validación estricta de formato y tamaño.',
-              'Recortador de video nativo (15s–90s) con limpieza de recursos en React.',
-              'Migración planificada: 0003_storage_product_media.sql.',
-            ]}
-            icon={PlusSquare}
-          />
+          <ProtectedRoute>
+            <PublishPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'editar/:id',
+        element: (
+          <ProtectedRoute>
+            <EditProductPage />
+          </ProtectedRoute>
         ),
       },
       {

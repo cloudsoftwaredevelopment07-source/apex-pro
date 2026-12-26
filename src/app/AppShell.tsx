@@ -61,7 +61,9 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const currentTitle = ROUTE_TITLES[location.pathname] ?? 'APEX Pro';
+  const currentTitle = location.pathname.startsWith('/editar/')
+    ? 'Editar publicación'
+    : (ROUTE_TITLES[location.pathname] ?? 'APEX Pro');
   const avatarSrc = isSafeUrl(profile?.avatar_url) ? profile?.avatar_url : null;
   const displayName =
     profile?.full_name?.trim() || profile?.username?.trim() || user?.email || 'Cuenta';

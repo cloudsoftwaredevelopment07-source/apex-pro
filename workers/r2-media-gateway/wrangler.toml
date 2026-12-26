@@ -1,0 +1,19 @@
+name = "apex-r2-media-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "apex-pro-media"
+
+[vars]
+# Configura estos valores antes de ejecutar `wrangler deploy`:
+# SUPABASE_URL = "https://<tu-proyecto>.supabase.co"
+# R2_PUBLIC_BASE_URL = "https://media.tudominio.com"
+# ALLOWED_ORIGINS = "https://apex-pro.pages.dev,https://apex-pro.vercel.app"
+SUPABASE_URL = ""
+R2_PUBLIC_BASE_URL = ""
+ALLOWED_ORIGINS = "*"
+
+# Secreto requerido (NO guardar en git):
+# npx wrangler secret put SUPABASE_ANON_KEY

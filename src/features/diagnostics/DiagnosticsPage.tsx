@@ -44,11 +44,11 @@ const ROADMAP_STAGES: readonly RoadmapStage[] = [
   },
   {
     stage: 2,
-    title: 'Catálogo de Productos y Búsqueda',
+    title: 'Catálogo, Publicación Foto-Primero y Pipeline $0',
     summary:
-      'Explorador con filtros seguros, ficha de producto, precios en BIGINT y registro de vistas por RPC.',
-    migration: '0002_catalog_products.sql',
-    completed: false,
+      'WebP sin EXIF en Web Worker, recorte de video ≤30s, Gateway R2, /publicar, /editar/:id, Mis productos y grid.',
+    migration: '0002_catalog_media.sql',
+    completed: true,
   },
   {
     stage: 3,

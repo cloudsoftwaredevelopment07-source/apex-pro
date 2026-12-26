@@ -20,6 +20,7 @@ import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
 import { useAuth } from '../auth/AuthProvider';
 import { getRoleBadgeInfo, useUpdateProfileMutation } from './queries';
 import { profileUpdateSchema } from './schemas';
+import { MyProductsSection } from './MyProductsSection';
 
 interface VerificationBadge {
   key: keyof VerifiedFlags;
@@ -430,6 +431,8 @@ export function ProfilePage() {
           </div>
         </form>
       </section>
+
+      <MyProductsSection userId={profile.id} />
     </div>
   );
 }

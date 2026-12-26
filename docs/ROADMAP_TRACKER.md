@@ -10,7 +10,7 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 | :---: | :--- | :---: | :--- |
 | **0** | Fundación Limpia y Diagnóstico | ✅ Completada | N/A (conectividad base) |
 | **1** | Identidad, Auth OAuth, RBAC y Perfil | ✅ Completada | `0001_auth_roles_profiles.sql` |
-| **2** | Catálogo de Productos, Búsqueda y Categorías | ⏳ Pendiente | `0002_catalog_products.sql` |
+| **2** | Catálogo Base, Publicación Foto-Primero y Pipeline Multimedia $0 | ✅ Completada | `0002_catalog_media.sql` |
 | **3** | Publicación Multimedia y Recortador de Video | ⏳ Pendiente | `0003_storage_product_media.sql` |
 | **4** | Reels Verticales y Carrusel de Descubrimiento | ⏳ Pendiente | `0004_reels_discovery_indexes.sql` |
 | **5** | Chat Privado en Tiempo Real y Adjuntos | ⏳ Pendiente | `0005_private_chat_realtime.sql` |
@@ -58,18 +58,23 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 
 ---
 
-## Etapa 2 — Catálogo de Productos, Búsqueda y Categorías ⏳
+## Etapa 2 — Catálogo Base, Publicación Foto-Primero y Pipeline Multimedia $0 ✅
 
-- **Frontend:**
-  - [ ] `src/features/catalog/`: página `/explorar` con búsqueda con debounce, filtro por categoría, estado vacío/carga y tarjetas limpias.
-  - [ ] Vista `/producto/:id` con galería foto/video, descripción segura en JSX, formateo de precios desde `price_minor` y CTA a carrito/chat.
-  - [ ] Llamada a RPC para registrar vista sin mutaciones directas sobre `products`.
-- **Migración SQL (`supabase/migrations/0002_catalog_products.sql`):**
-  - [ ] Tabla `public.products` con `price_minor BIGINT NOT NULL CHECK (price_minor > 0)`, `category`, `status`, `images`, `videos`, `views` e índices.
-  - [ ] Tabla `public.user_events` para historial de vistas/recomendaciones.
-  - [ ] RLS obligatoria (`REVOKE ALL`, `(SELECT auth.uid())`) y RPC `SECURITY DEFINER` `public.record_product_view(p_product_id UUID)`.
+- **Migración SQL (`supabase/migrations/0002_catalog_media.sql`):**
+  - [x] Copia literal 1:1 del esquema aplicado en Supabase (`categories`, `products`, `product_media`, `private.enforce_product_media_limits()`, bucket `dev-public-media` y políticas RLS/CLS).
+  - [x] `src/lib/database.types.ts` actualizado con `categories`, `products` y `product_media` en paridad estricta 1:1.
+- **Utilidades Financieras y Gateway Multimedia $0:**
+  - [x] `src/lib/money.ts`: helpers enteros en centavos (`formatMinorCurrency`, `parseDollarsToMinor`) y calculadora informativa del modelo híbrido (vendedor 6% máx. $25 / comprador 5% + $0.50 máx. $25).
+  - [x] `workers/r2-media-gateway/` (`package.json`, `wrangler.toml`, `tsconfig.json`, `src/index.ts`): Worker Cloudflare R2 validando JWT de Supabase, límites (imágenes ≤2 MB, videos ≤6 MB) y magic bytes reales (WebP/JPEG/PNG/MP4/WebM).
+  - [x] `src/features/publish/services/media.service.ts`: adaptador dual (`cloudflare_r2` si `VITE_R2_UPLOAD_ENDPOINT` está configurado, fallback `supabase_dev` en `dev-public-media` bajo `{userId}/{productId}/{filename}`).
+  - [x] `.env.example`, `src/vite-env.d.ts` y CSP en `public/_headers` actualizados (`worker-src 'self' blob:`, orígenes `*.r2.dev` / `*.workers.dev`).
+- **Pipeline Multimedia Cliente y Experiencia Foto-Primero:**
+  - [x] `src/features/publish/workers/imageCompressor.worker.ts` y `services/imagePipeline.ts`: Web Worker (`createImageBitmap` + `OffscreenCanvas`) generando `full` (1200 px, WebP 0.80) y `thumb` (400 px, WebP 0.78) sin EXIF/GPS, con verificación `blob.type === 'image/webp'` y fallback JPEG / hilo principal.
+  - [x] `src/features/publish/components/VideoTrimmerModal.tsx`: timeline arrastrable estilo WhatsApp (5s–30s), prioridad H.264/MP4 antes que WebM, `850 kbps`, extracción automática de `poster.webp` y cleanup estricto de `URL.createObjectURL` / `MediaStream`.
+  - [x] `src/features/publish/components/PhotoFirstZone.tsx`: hasta 6 fotos + 1 video, peso comprimido KB/MB, badge `Portada` y reordenamiento táctil con `SortableJS` (`delay: 120`, `delayOnTouchOnly: true`, `touchStartThreshold: 5`).
+  - [x] `src/features/publish/schemas.ts`, `queries.ts`, `PublishPage.tsx` (`/publicar`), `EditProductPage.tsx` (`/editar/:id`), `src/features/profile/MyProductsSection.tsx` (tabs Activos/Borradores/Archivados, Editar, Archivar/Reactivar y Eliminar con limpieza en storage) y grid responsivo en `src/features/home/HomePage.tsx` (2 cols móvil, 4 escritorio, filtro rápido por categoría).
 - **Criterio de Verificación:**
-  - [ ] Búsqueda y filtros responden correctamente sin inyección de comodines; las vistas se incrementan solo vía RPC y ningún usuario puede editar productos de otro vendedor.
+  - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneo de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`) finalizan con 0 errores/hallazgos.
 
 ---
 
