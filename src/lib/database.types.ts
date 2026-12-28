@@ -261,6 +261,8 @@ export type OrderRow = {
   delivery_mode: OrderDeliveryMode;
   status: OrderStatus;
   pickup_code_hash: string | null;
+  pickup_pin_attempts: number;
+  pickup_pin_locked_until: string | null;
   shipping_carrier: string | null;
   shipping_tracking_code: string | null;
   shipping_proof_path: string | null;
@@ -350,6 +352,22 @@ export type ReleaseOrderFundsResult = {
   seller_net_minor: number;
   journal_entry_id: string;
 };
+
+export type VerifyPickupPinSuccess = ReleaseOrderFundsResult & {
+  ok: true;
+};
+
+export type VerifyPickupPinFailure = {
+  ok: false;
+  code: 'invalid_format' | 'invalid_pin' | 'locked';
+  error: string;
+  remaining_attempts?: number;
+  locked_until?: string;
+};
+
+export type VerifyPickupPinResult =
+  | VerifyPickupPinSuccess
+  | VerifyPickupPinFailure;
 
 export type MarkOrderShippedResult = {
   order_id: string;
@@ -672,7 +690,7 @@ export type Database = {
           p_order_id: string;
           p_pin: string;
         };
-        Returns: ReleaseOrderFundsResult;
+        Returns: VerifyPickupPinResult;
       };
       mark_order_shipped_atomic: {
         Args: {

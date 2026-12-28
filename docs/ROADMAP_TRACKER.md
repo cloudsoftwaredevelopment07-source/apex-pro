@@ -12,7 +12,7 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 | **1** | Identidad, Auth OAuth, RBAC y Perfil | ✅ Completada | `0001_auth_roles_profiles.sql` |
 | **2** | Catálogo Base, Publicación Foto-Primero y Pipeline Multimedia $0 | ✅ Completada | `0002_catalog_media.sql` |
 | **3** | RLS Anon, Búsqueda ES, Ficha, Likes, Guest Gate y Reels 60 FPS | ✅ Completada | `0003_search_likes_discovery.sql` |
-| **4** | Carrito Multi-Vendedor, Pago Protegido, Libro Mayor y QR/PIN | ✅ Completada | `0004_orders_ledger_qr.sql` |
+| **4** | Carrito Multi-Vendedor, Pago Protegido, Libro Mayor y QR/PIN | ✅ Completada | `0004_orders_ledger_qr.sql` + `0004b_qr_pin_rate_limit.sql` |
 | **5** | Chat Privado en Tiempo Real y Adjuntos | ⏳ Pendiente | `0005_private_chat_realtime.sql` |
 | **6** | Disputas, Reseñas y Pasarela Bancaria (Webhooks HMAC) | ⏳ Pendiente | `0006_disputes_reviews_payments.sql` |
 | **7** | Panel Administrativo, Moderación y Auditoría | ⏳ Pendiente | `0007_admin_moderation_audit.sql` |
@@ -115,7 +115,10 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 - **Frontend (`src/features/checkout/` y `src/features/orders/`):**
   - [x] `CartContext.tsx` (intención visual en `localStorage`, validada con Zod), badge en `AppShell.tsx`, botones reales en `ProductDetailPage.tsx` y `ReelsPage.tsx`, y `/carrito` (`CartPage.tsx`) agrupando por vendedor/modalidad.
   - [x] `/checkout` (`CheckoutPage.tsx`, protegida) llamando `create_checkout_atomic` y paso **Modo Sandbox Beta** (`confirm_sandbox_payment_atomic`).
-  - [x] `/pedidos` (`OrdersPage.tsx`, protegida) con tarjeta **Balance en Libro Mayor** (`-SUM(postings.amount_minor)` en `seller_payable`), pestañas Mis compras / Mis ventas, QR local (`qrcode`) + PIN de 6 dígitos (`PickupQrPanel.tsx`), verificador + escáner opcional (`PickupPinVerifier.tsx`), despacho con foto comprimida en `order-proofs` (`ShippingDispatchForm.tsx`), seguimiento con URL firmada y cuenta regresiva 48 h (`ShippingTrackingCard.tsx`), y modal de auditoría contable (`LedgerAuditModal.tsx`).
+  - [x] `/pedidos` (`OrdersPage.tsx`, protegida) con tarjeta **Balance en Libro Mayor** (`-SUM(postings.amount_minor)` en `seller_payable`), pestañas Mis compras / Mis ventas, QR local (`qrcode`) de alto contraste (`errorCorrectionLevel: 'M'`, `margin: 4`, `bg-white p-4 rounded-2xl`) + PIN formateado `123 456` (`PickupQrPanel.tsx`), verificador con bloqueo persistente de 15 min (`PickupPinVerifier.tsx`), escáner QR universal con `BarcodeDetector` + fallback diferido `jsqr` compatible con iOS Safari (`QrScannerModal.tsx`), despacho con foto comprimida en `order-proofs` (`ShippingDispatchForm.tsx`), seguimiento con URL firmada y cuenta regresiva 48 h (`ShippingTrackingCard.tsx`), y modal de auditoría contable (`LedgerAuditModal.tsx`).
+- **Migración SQL Complementaria (`supabase/migrations/0004b_qr_pin_rate_limit.sql`):**
+  - [x] Columnas `pickup_pin_attempts` y `pickup_pin_locked_until` en `public.orders` y RPC `public.verify_pickup_pin_atomic` retornando JSONB `{ ok, code, error, remaining_attempts, locked_until }` sin hacer rollback del contador (límite de 5 intentos / bloqueo de 15 minutos).
+  - [x] Manejo estricto de HTTP 200 `{ ok: false }` en `useVerifyPickupPinMutation` con refresco de contadores persistidos en caché y bloqueo persistente en UI tras recarga.
 - **Criterio de Verificación:**
   - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneo de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`, `escrow` en UI) finalizan con 0 errores/hallazgos.
 

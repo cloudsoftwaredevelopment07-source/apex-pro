@@ -10,6 +10,7 @@ import type {
   OrderRow,
   OrderStatus,
   ReleaseOrderFundsResult,
+  VerifyPickupPinResult,
 } from '../../lib/database.types';
 import { isSafeUrl } from '../../lib/sanitize';
 import { getSupabaseClient, supabaseConfigStatus } from '../../lib/supabase';
@@ -79,6 +80,7 @@ const ORDER_SELECT = `
   subtotal_minor, buyer_fee_minor, seller_fee_minor,
   total_buyer_minor, seller_net_minor, currency_code,
   delivery_mode, status, pickup_code_hash,
+  pickup_pin_attempts, pickup_pin_locked_until,
   shipping_carrier, shipping_tracking_code, shipping_proof_path,
   shipped_at, delivered_at, auto_release_at, released_at,
   created_at, updated_at,
@@ -301,7 +303,7 @@ export function useCancelPendingOrderMutation() {
 export function useVerifyPickupPinMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<ReleaseOrderFundsResult, Error, { orderId: string; pin: string }>({
+  return useMutation<VerifyPickupPinResult, Error, { orderId: string; pin: string }>({
     mutationFn: async ({ orderId, pin }) => {
       const parsedId = uuidSchema.safeParse(orderId);
       if (!parsedId.success) throw new Error('Orden inválida.');
@@ -316,11 +318,16 @@ export function useVerifyPickupPinMutation() {
         p_pin: parsedPin.data,
       });
       if (error) throw new Error(error.message);
-      if (!data) throw new Error('No se recibió confirmación de liberación.');
-      return data as ReleaseOrderFundsResult;
+      if (!data) throw new Error('No se recibió respuesta del servidor.');
+      return data as VerifyPickupPinResult;
     },
-    onSuccess: () => {
-      invalidateOrderQueries(queryClient);
+    onSuccess: (result) => {
+      if (result.ok === true) {
+        invalidateOrderQueries(queryClient);
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['my-sales'] });
+        void queryClient.invalidateQueries({ queryKey: ['my-purchases'] });
+      }
     },
   });
 }

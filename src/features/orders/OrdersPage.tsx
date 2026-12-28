@@ -525,7 +525,10 @@ export function OrdersPage() {
                     order.delivery_mode === 'pickup' && (
                       <PickupPinVerifier
                         orderId={order.id}
+                        orderNumber={order.order_number}
                         currencyCode={order.currency_code}
+                        pickupPinAttempts={order.pickup_pin_attempts}
+                        pickupPinLockedUntil={order.pickup_pin_locked_until}
                       />
                     )}
 

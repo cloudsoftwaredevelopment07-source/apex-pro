@@ -3,6 +3,14 @@ import QRCode from 'qrcode';
 import { Check, Copy, Loader2, QrCode, ShieldAlert } from 'lucide-react';
 import { usePickupSecretQuery } from '../queries';
 
+function formatPinGroups(pin: string): string {
+  const digits = pin.replace(/\D/g, '');
+  if (digits.length === 6) {
+    return `${digits.slice(0, 3)} ${digits.slice(3)}`;
+  }
+  return pin;
+}
+
 interface PickupQrPanelProps {
   orderId: string;
 }
@@ -25,10 +33,11 @@ export function PickupQrPanel({ orderId }: PickupQrPanelProps) {
     setQrError(null);
 
     QRCode.toDataURL(secret.qr_payload, {
-      width: 220,
-      margin: 2,
+      errorCorrectionLevel: 'M',
+      margin: 4,
+      width: 240,
       color: {
-        dark: '#09090b',
+        dark: '#000000',
         light: '#ffffff',
       },
     })
@@ -92,19 +101,19 @@ export function PickupQrPanel({ orderId }: PickupQrPanelProps) {
       </div>
 
       <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-        <div className="shrink-0 overflow-hidden rounded-xl border border-border-strong bg-white p-2">
+        <div className="shrink-0 rounded-2xl bg-white p-4 shadow-md">
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
-              alt={`Código QR de entrega para PIN ${secret.pin_code}`}
-              className="h-40 w-40 object-contain"
+              alt={`Código QR de entrega para PIN ${formatPinGroups(secret.pin_code)}`}
+              className="h-44 w-44 object-contain"
             />
           ) : qrError ? (
-            <div className="flex h-40 w-40 items-center justify-center p-2 text-center text-[11px] text-zinc-700">
+            <div className="flex h-44 w-44 items-center justify-center p-2 text-center text-[11px] text-zinc-700">
               {qrError}
             </div>
           ) : (
-            <div className="flex h-40 w-40 items-center justify-center text-zinc-500">
+            <div className="flex h-44 w-44 items-center justify-center text-zinc-500">
               <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
             </div>
           )}
@@ -116,8 +125,8 @@ export function PickupQrPanel({ orderId }: PickupQrPanelProps) {
               PIN de 6 dígitos
             </p>
             <div className="mt-1 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <span className="rounded-xl border border-border-strong bg-surface-base px-4 py-2 font-mono text-2xl font-extrabold tracking-[0.28em] text-text-primary tabular-nums">
-                {secret.pin_code}
+              <span className="rounded-xl border border-border-strong bg-surface-base px-4 py-2 font-mono text-2xl font-extrabold tracking-[0.2em] text-text-primary tabular-nums">
+                {formatPinGroups(secret.pin_code)}
               </span>
               <button
                 type="button"
@@ -139,14 +148,14 @@ export function PickupQrPanel({ orderId }: PickupQrPanelProps) {
             </div>
           </div>
 
-          <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-left text-xs text-amber-100">
+          <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-left text-xs leading-relaxed text-amber-100">
             <ShieldAlert
               className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
               aria-hidden="true"
             />
             <span>
               Muestra este código al vendedor únicamente cuando hayas revisado el artículo
-              en persona.
+              en persona. <strong>Nunca compartas capturas de este QR ni el PIN por chat.</strong>
             </span>
           </div>
         </div>
