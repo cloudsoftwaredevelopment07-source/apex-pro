@@ -68,11 +68,11 @@ const ROADMAP_STAGES: readonly RoadmapStage[] = [
   },
   {
     stage: 5,
-    title: 'Chat Privado en Tiempo Real',
+    title: 'Chat Privado estilo WhatsApp y Ofertas',
     summary:
-      'Mensajería en canales Realtime privados (private: true), recibos de lectura y adjuntos firmados.',
-    migration: '0005_private_chat_realtime.sql',
-    completed: false,
+      'Layout multipantalla con --kb-inset, Realtime privado, cursores seq, cola offline IndexedDB, ofertas y escudo anti-phishing.',
+    migration: '0005_chat_private_realtime.sql',
+    completed: true,
   },
   {
     stage: 6,

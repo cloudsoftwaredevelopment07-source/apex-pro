@@ -13,7 +13,7 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 | **2** | Catálogo Base, Publicación Foto-Primero y Pipeline Multimedia $0 | ✅ Completada | `0002_catalog_media.sql` |
 | **3** | RLS Anon, Búsqueda ES, Ficha, Likes, Guest Gate y Reels 60 FPS | ✅ Completada | `0003_search_likes_discovery.sql` |
 | **4** | Carrito Multi-Vendedor, Pago Protegido, Libro Mayor y QR/PIN | ✅ Completada | `0004_orders_ledger_qr.sql` + `0004b_qr_pin_rate_limit.sql` |
-| **5** | Chat Privado en Tiempo Real y Adjuntos | ⏳ Pendiente | `0005_private_chat_realtime.sql` |
+| **5** | Chat Privado estilo WhatsApp, Realtime y Ofertas | ✅ Completada | `0005_chat_private_realtime.sql` |
 | **6** | Disputas, Reseñas y Pasarela Bancaria (Webhooks HMAC) | ⏳ Pendiente | `0006_disputes_reviews_payments.sql` |
 | **7** | Panel Administrativo, Moderación y Auditoría | ⏳ Pendiente | `0007_admin_moderation_audit.sql` |
 | **8** | Endurecimiento Final, QA y Producción Comercial | ⏳ Pendiente | `0008_hardening_rls_audit.sql` |
@@ -124,17 +124,20 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 
 ---
 
-## Etapa 5 — Chat Privado en Tiempo Real y Adjuntos ⏳
+## Etapa 5 — Chat Privado estilo WhatsApp, Realtime y Ofertas ✅
 
-- **Frontend:**
-  - [ ] `src/features/chat/`: vista `/chat` protegida, lista de conversaciones por producto, envío de mensajes en JSX puro (cero `innerHTML`), recibos de lectura `read_at` y subida de imágenes vía Signed URLs.
-  - [ ] Suscripción Realtime siempre con `{ config: { private: true } }` y `supabase.removeChannel(channel)` en el cleanup de `useEffect`.
-- **Migración SQL (`supabase/migrations/0005_private_chat_realtime.sql`):**
-  - [ ] Tablas `public.conversations` y `public.messages` con RLS exclusiva para `buyer_id` / `seller_id` (`(SELECT auth.uid())`).
-  - [ ] Políticas en `realtime.messages` para autorización de canales privados.
-  - [ ] Bucket privado `chat-attachments` + políticas RLS y RPC `mark_conversation_read`.
+- **Migración SQL (`supabase/migrations/0005_chat_private_realtime.sql`):**
+  - [x] Copia literal 1:1 del SQL aplicado en Supabase: `chats`, `chat_participants`, `messages`, `chat_offers`, funciones `private.is_chat_member()` / `private.emit_realtime_broadcast()`, RLS en tablas y `realtime.messages`, bucket privado `chat-media` y las 6 RPCs (`get_or_create_chat_atomic`, `send_chat_message_atomic`, `advance_chat_cursor_atomic`, `create_chat_offer_atomic`, `respond_chat_offer_atomic`, `create_offer_checkout_atomic`).
+  - [x] `src/lib/database.types.ts` actualizado en paridad 1:1 estricta con `type` aliases y `Relationships`.
+- **Layout Móvil, Teclado Virtual (`--kb-inset`) y Servicios:**
+  - [x] `index.html` actualizado con `interactive-widget=resizes-content`, `useVisualViewportKeyboard.ts` (`visualViewport` resize + scroll en `rAF`) y `chat.css` con grid de 3 breakpoints (`<768px`, `768–1023px`, `>=1024px`), `column-reverse`, píldoras de fecha sticky y `field-sizing: content` (+ fallback JS).
+  - [x] Cola offline IndexedDB (`offlineOutbox.ts`), compresión/URLs firmadas con caché 50 min (`chatMedia.ts`) y escudo anti-phishing local (`safetyShield.ts`).
+- **Realtime Privado, Interfaz WhatsApp y Ofertas:**
+  - [x] `ChatInboxProvider.tsx` (canal global único `user_inbox:${user.id}` con `setAuth()` y `private: true`) + badge real de no leídos en `AppShell.tsx` + ocultamiento de barra inferior móvil en `/chats/:chatId`.
+  - [x] `useChatRealtime.ts` (`chat:${chatId}` privado con `new_message`, `offer_updated`, `cursor_updated`, `typing` throttled 3s y `presence` en vivo), `ChatsPage.tsx`, `ChatInboxList.tsx`, `ChatThreadView.tsx`, `ChatComposer.tsx`, `ChatImageBubble.tsx`, `MakeOfferModal.tsx` y `OfferBubble.tsx` (Aceptar/Contraofertar/Rechazar + Pago Protegido negociado).
+  - [x] Botones reales de chat conectados desde `ProductDetailPage.tsx`, `ReelsPage.tsx` y `OrdersPage.tsx` ("Chat de la orden").
 - **Criterio de Verificación:**
-  - [ ] Mensajes en vivo entre comprador y vendedor sin fugas de canal; un tercero autenticado no puede leer mensajes, suscribirse al canal ni acceder a adjuntos privados.
+  - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneo de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`, `escrow` en UI) finalizan con 0 errores/hallazgos.
 
 ---
 

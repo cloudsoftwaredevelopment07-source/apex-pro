@@ -15,6 +15,7 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthProvider';
+import { useChatInbox } from '../features/chat/ChatInboxProvider';
 import { useCart } from '../features/checkout/CartContext';
 import { isSafeUrl } from '../lib/sanitize';
 
@@ -63,15 +64,22 @@ const ROUTE_TITLES: Record<string, string> = {
 export function AppShell() {
   const { user, profile, role, isConfigured, configError, signOut } = useAuth();
   const { totalCount } = useCart();
+  const { totalUnreadCount } = useChatInbox();
   const location = useLocation();
   const navigate = useNavigate();
 
   const isReelsRoute = location.pathname === '/reels';
+  const isChatsRoute =
+    location.pathname === '/chats' || location.pathname.startsWith('/chats/');
+  const isActiveChatThread = location.pathname.startsWith('/chats/') && location.pathname.length > '/chats/'.length;
+  const isFullBleedRoute = isReelsRoute || isChatsRoute;
   const currentTitle = location.pathname.startsWith('/editar/')
     ? 'Editar publicación'
     : location.pathname.startsWith('/p/')
       ? 'Detalle del producto'
-      : (ROUTE_TITLES[location.pathname] ?? 'APEX Pro');
+      : isChatsRoute
+        ? 'Chat privado'
+        : (ROUTE_TITLES[location.pathname] ?? 'APEX Pro');
   const avatarSrc = isSafeUrl(profile?.avatar_url) ? profile?.avatar_url : null;
   const displayName =
     profile?.full_name?.trim() || profile?.username?.trim() || user?.email || 'Cuenta';
@@ -117,7 +125,12 @@ export function AppShell() {
               }
             >
               <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>{label}</span>
+              <span className="flex-1">{label}</span>
+              {to === '/chats' && totalUnreadCount > 0 && (
+                <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-apex-500 px-1.5 font-mono text-[10px] font-bold text-surface-base">
+                  {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
 
@@ -214,13 +227,13 @@ export function AppShell() {
       {/* Main Column */}
       <div
         className={
-          isReelsRoute
+          isFullBleedRoute
             ? 'flex h-[100dvh] flex-1 flex-col overflow-hidden'
             : 'flex min-h-screen flex-1 flex-col'
         }
       >
         {/* Top Header */}
-        {!isReelsRoute && (
+        {!isFullBleedRoute && (
           <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface-elevated/90 backdrop-blur-md">
             <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 lg:h-16">
               <div className="flex items-center gap-3">
@@ -308,7 +321,7 @@ export function AppShell() {
           </header>
         )}
 
-        {!isReelsRoute && !isConfigured && configError && (
+        {!isFullBleedRoute && !isConfigured && configError && (
           <div
             role="alert"
             className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 sm:px-6"
@@ -322,7 +335,7 @@ export function AppShell() {
 
         <main
           className={
-            isReelsRoute
+            isFullBleedRoute
               ? 'h-[100dvh] w-full flex-1 overflow-hidden p-0'
               : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:py-8 lg:pb-10'
           }
@@ -331,8 +344,8 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Fixed Mobile Bottom Navigation (< 1024px) */}
-      {!isReelsRoute && (
+      {/* Fixed Mobile Bottom Navigation (< 1024px) — hidden on /reels and inside active /chats/:chatId */}
+      {!isReelsRoute && !isActiveChatThread && (
         <nav
           aria-label="Navegación móvil"
           className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface-elevated/95 backdrop-blur-md lg:hidden"
@@ -354,11 +367,16 @@ export function AppShell() {
                 {({ isActive }) => (
                   <>
                     <span
-                      className={`flex h-7 w-10 items-center justify-center rounded-full transition-colors ${
+                      className={`relative flex h-7 w-10 items-center justify-center rounded-full transition-colors ${
                         isActive ? 'bg-apex-500/15' : ''
                       }`}
                     >
                       <Icon className="h-5 w-5" aria-hidden="true" />
+                      {to === '/chats' && totalUnreadCount > 0 && (
+                        <span className="absolute -top-0.5 right-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-apex-500 px-1 font-mono text-[9px] font-bold text-surface-base">
+                          {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                        </span>
+                      )}
                     </span>
                     <span className="truncate">{label}</span>
                   </>

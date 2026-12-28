@@ -393,6 +393,130 @@ export type OrderLedgerAuditRow = {
   amount_minor: number;
 };
 
+export type ChatParticipantRole = 'buyer' | 'seller';
+export type ChatMessageType = 'text' | 'image' | 'offer' | 'system_event';
+export type ChatOfferStatus =
+  | 'pending'
+  | 'accepted'
+  | 'rejected'
+  | 'countered'
+  | 'expired'
+  | 'converted';
+
+export type ChatImagePayload = {
+  storage_path?: string;
+  width?: number;
+  height?: number;
+  size_bytes?: number;
+};
+
+export type ChatOfferPayload = {
+  offer_id: string;
+  amount_minor: number;
+  original_price_minor: number;
+  currency_code: string;
+  proposer_id: string;
+  recipient_id: string;
+  status: ChatOfferStatus;
+  expires_at: string;
+  is_counter?: boolean;
+  order_id?: string | null;
+};
+
+export type ChatSystemEventPayload = {
+  event?: string;
+  offer_id?: string;
+  order_id?: string;
+  order_number?: string;
+  amount_minor?: number;
+};
+
+export type ChatRow = {
+  id: string;
+  product_id: string;
+  buyer_id: string;
+  seller_id: string;
+  order_id: string | null;
+  last_seq: number;
+  last_message_at: string;
+  last_message_preview: string;
+  last_message_sender_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ChatParticipantRow = {
+  chat_id: string;
+  user_id: string;
+  role: ChatParticipantRole;
+  delivered_up_to_seq: number;
+  read_up_to_seq: number;
+  muted: boolean;
+  joined_at: string;
+  updated_at: string;
+};
+
+export type ChatMessageRow = {
+  id: string;
+  chat_id: string;
+  seq: number;
+  sender_id: string;
+  client_msg_id: string;
+  message_type: ChatMessageType;
+  body: string;
+  payload: Record<string, unknown>;
+  flagged_risk: boolean;
+  created_at: string;
+};
+
+export type ChatOfferRow = {
+  id: string;
+  chat_id: string;
+  product_id: string;
+  message_id: string | null;
+  proposer_id: string;
+  recipient_id: string;
+  amount_minor: number;
+  currency_code: string;
+  status: ChatOfferStatus;
+  order_id: string | null;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type GetOrCreateChatResult = {
+  chat_id: string;
+  created: boolean;
+  buyer_id: string;
+  seller_id: string;
+};
+
+export type AdvanceChatCursorResult = {
+  chat_id: string;
+  delivered_up_to_seq: number;
+  read_up_to_seq: number;
+};
+
+export type CreateChatOfferResult = {
+  offer_id: string;
+  message: ChatMessageRow;
+};
+
+export type RespondChatOfferResult = {
+  offer_id: string;
+  status: ChatOfferStatus;
+  counter_offer_id: string | null;
+  message: ChatMessageRow;
+};
+
+export type CreateOfferCheckoutResult = {
+  checkout_group_id: string;
+  order_id: string;
+  order_number: string;
+  total_buyer_minor: number;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -637,6 +761,139 @@ export type Database = {
           },
         ];
       };
+      chats: {
+        Row: ChatRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'chats_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chats_buyer_id_fkey';
+            columns: ['buyer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chats_seller_id_fkey';
+            columns: ['seller_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chats_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: false;
+            referencedRelation: 'orders';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chats_last_message_sender_id_fkey';
+            columns: ['last_message_sender_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      chat_participants: {
+        Row: ChatParticipantRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'chat_participants_chat_id_fkey';
+            columns: ['chat_id'];
+            isOneToOne: false;
+            referencedRelation: 'chats';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chat_participants_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      messages: {
+        Row: ChatMessageRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'messages_chat_id_fkey';
+            columns: ['chat_id'];
+            isOneToOne: false;
+            referencedRelation: 'chats';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_sender_id_fkey';
+            columns: ['sender_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      chat_offers: {
+        Row: ChatOfferRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'chat_offers_chat_id_fkey';
+            columns: ['chat_id'];
+            isOneToOne: false;
+            referencedRelation: 'chats';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chat_offers_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chat_offers_message_id_fkey';
+            columns: ['message_id'];
+            isOneToOne: true;
+            referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chat_offers_proposer_id_fkey';
+            columns: ['proposer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chat_offers_recipient_id_fkey';
+            columns: ['recipient_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'chat_offers_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: false;
+            referencedRelation: 'orders';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -718,6 +975,55 @@ export type Database = {
           p_order_id: string;
         };
         Returns: OrderLedgerAuditRow[];
+      };
+      get_or_create_chat_atomic: {
+        Args: {
+          p_product_id: string | null;
+          p_order_id?: string | null;
+        };
+        Returns: GetOrCreateChatResult;
+      };
+      send_chat_message_atomic: {
+        Args: {
+          p_chat_id: string;
+          p_client_msg_id: string;
+          p_message_type?: 'text' | 'image';
+          p_body?: string;
+          p_payload?: Record<string, unknown>;
+        };
+        Returns: ChatMessageRow;
+      };
+      advance_chat_cursor_atomic: {
+        Args: {
+          p_chat_id: string;
+          p_delivered_seq?: number | null;
+          p_read_seq?: number | null;
+        };
+        Returns: AdvanceChatCursorResult;
+      };
+      create_chat_offer_atomic: {
+        Args: {
+          p_chat_id: string;
+          p_client_msg_id: string;
+          p_amount_minor: number;
+        };
+        Returns: CreateChatOfferResult;
+      };
+      respond_chat_offer_atomic: {
+        Args: {
+          p_offer_id: string;
+          p_action: 'accept' | 'reject' | 'counter';
+          p_counter_amount_minor?: number | null;
+          p_client_msg_id?: string | null;
+        };
+        Returns: RespondChatOfferResult;
+      };
+      create_offer_checkout_atomic: {
+        Args: {
+          p_offer_id: string;
+          p_delivery_mode: OrderDeliveryMode;
+        };
+        Returns: CreateOfferCheckoutResult;
       };
     };
     Enums: {

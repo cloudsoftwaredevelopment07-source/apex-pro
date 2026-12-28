@@ -9,6 +9,7 @@ import {
   Heart,
   Loader2,
   MapPin,
+  MessageCircle,
   Package,
   Pause,
   Play,
@@ -26,6 +27,7 @@ import {
   useProductLikesQuery,
   useToggleLikeMutation,
 } from '../catalog/queries';
+import { useGetOrCreateChatMutation } from '../chat/queries';
 import { useCart } from '../checkout/CartContext';
 import { CONDITION_LABELS } from '../publish/schemas';
 import { useReelsFeedInfiniteQuery } from './queries';
@@ -40,6 +42,7 @@ interface ReelSlideProps {
   isOwner: boolean;
   onToggleLike: (productId: string, isCurrentlyLiked: boolean) => void;
   onShare: (reel: ReelFeedRow) => void;
+  onChat: (reel: ReelFeedRow) => void;
   onBuy: (reel: ReelFeedRow) => void;
   shareCopiedId: string | null;
 }
@@ -54,6 +57,7 @@ function ReelSlide({
   isOwner,
   onToggleLike,
   onShare,
+  onChat,
   onBuy,
   shareCopiedId,
 }: ReelSlideProps) {
@@ -290,6 +294,20 @@ function ReelSlide({
           </span>
         </button>
 
+        {!isOwner && (
+          <button
+            type="button"
+            onClick={() => onChat(reel)}
+            aria-label="Chatear con el vendedor"
+            className="flex flex-col items-center gap-1 text-white"
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75">
+              <MessageCircle className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="text-[11px] font-medium drop-shadow">Chat</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => onBuy(reel)}
@@ -339,6 +357,7 @@ export function ReelsPage() {
   const { addItem } = useCart();
   const navigate = useNavigate();
   const guestGate = useGuestGate();
+  const getOrCreateChatMutation = useGetOrCreateChatMutation();
 
   const [onlyVideos, setOnlyVideos] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
@@ -447,6 +466,24 @@ export function ReelsPage() {
       setShareCopiedId(reel.id);
     } catch {
       setShareCopiedId(reel.id);
+    }
+  }
+
+  async function handleChat(reel: ReelFeedRow) {
+    if (user && user.id === reel.seller_id) {
+      return;
+    }
+    if (!user) {
+      guestGate.openGate('chat');
+      return;
+    }
+    try {
+      const result = await getOrCreateChatMutation.mutateAsync({
+        productId: reel.id,
+      });
+      navigate(`/chats/${result.chat_id}`);
+    } catch {
+      navigate(`/p/${reel.slug}`);
     }
   }
 
@@ -606,6 +643,7 @@ export function ReelsPage() {
               isOwner={Boolean(user && user.id === reel.seller_id)}
               onToggleLike={handleToggleLike}
               onShare={(r) => void handleShare(r)}
+              onChat={(r) => void handleChat(r)}
               onBuy={handleBuy}
               shareCopiedId={shareCopiedId}
             />

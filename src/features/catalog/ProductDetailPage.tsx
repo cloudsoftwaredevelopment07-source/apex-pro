@@ -29,6 +29,7 @@ import {
 import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
 import { GuestGateModal, useGuestGate } from '../../shared/components/GuestGateModal';
 import { useAuth } from '../auth/AuthProvider';
+import { useGetOrCreateChatMutation } from '../chat/queries';
 import { useCart } from '../checkout/CartContext';
 import { CONDITION_LABELS, DELIVERY_LABELS, STATUS_LABELS } from '../publish/schemas';
 import {
@@ -47,17 +48,18 @@ export function ProductDetailPage() {
   const productQuery = useProductBySlugQuery(slug);
   const likesQuery = useProductLikesQuery(user?.id);
   const toggleLikeMutation = useToggleLikeMutation(user?.id);
+  const getOrCreateChatMutation = useGetOrCreateChatMutation();
 
   const [selectedMediaIdx, setSelectedMediaIdx] = useState(0);
   const [shareToast, setShareToast] = useState<string | null>(null);
   const [cartToast, setCartToast] = useState(false);
-  const [chatNotice, setChatNotice] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   const product = productQuery.data;
 
   useEffect(() => {
     setSelectedMediaIdx(0);
-    setChatNotice(false);
+    setChatError(null);
     setCartToast(false);
   }, [slug]);
 
@@ -228,12 +230,22 @@ export function ProductDetailPage() {
     setCartToast(true);
   }
 
-  function handleChatClick() {
+  async function handleChatClick() {
     if (!user) {
       guestGate.openGate('chat');
       return;
     }
-    setChatNotice(true);
+    setChatError(null);
+    try {
+      const result = await getOrCreateChatMutation.mutateAsync({
+        productId: product!.id,
+      });
+      navigate(`/chats/${result.chat_id}`);
+    } catch (err: unknown) {
+      setChatError(
+        err instanceof Error ? err.message : 'No se pudo abrir la conversación.',
+      );
+    }
   }
 
   return (
@@ -546,10 +558,15 @@ export function ProductDetailPage() {
                   <button
                     id="product-chat-btn"
                     type="button"
-                    onClick={handleChatClick}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-muted px-5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover"
+                    disabled={getOrCreateChatMutation.isPending}
+                    onClick={() => void handleChatClick()}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-muted px-5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover disabled:opacity-50"
                   >
-                    <MessageCircle className="h-4 w-4 text-apex-400" aria-hidden="true" />
+                    {getOrCreateChatMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-apex-400" aria-hidden="true" />
+                    ) : (
+                      <MessageCircle className="h-4 w-4 text-apex-400" aria-hidden="true" />
+                    )}
                     Chatear / Hacer oferta
                   </button>
                 </>
@@ -574,15 +591,13 @@ export function ProductDetailPage() {
               </div>
             )}
 
-            {chatNotice && (
+            {chatError && (
               <div
-                role="status"
-                className="mt-3 flex items-start gap-2.5 rounded-xl border border-apex-500/35 bg-apex-500/10 p-3 text-xs text-emerald-100"
+                role="alert"
+                className="mt-3 flex items-start gap-2.5 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200"
               >
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-apex-400" aria-hidden="true" />
-                <span>
-                  El Chat privado en tiempo real con el vendedor se activará en la Etapa 5.
-                </span>
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+                <span>{chatError}</span>
               </div>
             )}
           </div>

@@ -1,8 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
-import {
-  MessageCircle,
-  ShieldCheck,
-} from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { AdminRoute } from '../features/auth/AdminRoute';
 import { AuthCallbackPage } from '../features/auth/AuthCallbackPage';
@@ -11,6 +8,7 @@ import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { ExplorePage } from '../features/catalog/ExplorePage';
 import { ProductDetailPage } from '../features/catalog/ProductDetailPage';
+import { ChatsPage } from '../features/chat/ChatsPage';
 import { CartPage } from '../features/checkout/CartPage';
 import { CheckoutPage } from '../features/checkout/CheckoutPage';
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage';
@@ -88,17 +86,17 @@ export const router = createBrowserRouter([
       {
         path: 'chats',
         element: (
-          <UpcomingStagePage
-            title="Chat privado"
-            stageLabel="Etapa 5"
-            description="Mensajería en tiempo real entre compradores y vendedores sobre canales privados de Supabase Realtime."
-            highlights={[
-              'Canales siempre privados (private: true) con cleanup en useEffect.',
-              'Adjuntos en bucket privado mediante URLs firmadas.',
-              'Migración planificada: 0005_private_chat_realtime.sql.',
-            ]}
-            icon={MessageCircle}
-          />
+          <ProtectedRoute>
+            <ChatsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'chats/:chatId',
+        element: (
+          <ProtectedRoute>
+            <ChatsPage />
+          </ProtectedRoute>
         ),
       },
       {

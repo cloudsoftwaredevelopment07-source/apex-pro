@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   BookOpenCheck,
@@ -7,6 +7,7 @@ import {
   CreditCard,
   FlaskConical,
   Loader2,
+  MessageCircle,
   Package,
   QrCode,
   ShieldCheck,
@@ -18,6 +19,7 @@ import {
 import { formatMinorCurrency } from '../../lib/money';
 import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
 import { useAuth } from '../auth/AuthProvider';
+import { useGetOrCreateChatMutation } from '../chat/queries';
 import { useConfirmSandboxPaymentMutation } from '../checkout/queries';
 import { LedgerAuditModal } from './components/LedgerAuditModal';
 import { PickupPinVerifier } from './components/PickupPinVerifier';
@@ -39,6 +41,7 @@ const HELD_STATUSES = new Set(['paid_held', 'shipped', 'delivered_confirmed']);
 
 export function OrdersPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
   const navBanner = (location.state as { banner?: string } | null)?.banner ?? null;
 
@@ -57,6 +60,7 @@ export function OrdersPage() {
 
   const confirmPaymentMutation = useConfirmSandboxPaymentMutation();
   const cancelOrderMutation = useCancelPendingOrderMutation();
+  const getOrCreateChatMutation = useGetOrCreateChatMutation();
 
   useEffect(() => {
     document.title = 'Pedidos • APEX Pro';
@@ -107,6 +111,26 @@ export function OrdersPage() {
         type: 'err',
         text:
           err instanceof Error ? err.message : 'No se pudo cancelar la orden.',
+      });
+    }
+  }
+
+  async function handleOpenOrderChat(order: OrderWithRelations) {
+    setFeedback(null);
+    try {
+      const firstProductId = order.order_items[0]?.product_id ?? null;
+      const result = await getOrCreateChatMutation.mutateAsync({
+        productId: firstProductId,
+        orderId: order.id,
+      });
+      navigate(`/chats/${result.chat_id}`);
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'err',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo abrir el chat de la orden.',
       });
     }
   }
@@ -318,19 +342,31 @@ export function OrdersPage() {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAuditTarget({
-                        id: order.id,
-                        orderNumber: order.order_number,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1 text-[11px] font-semibold text-text-secondary transition-colors hover:border-apex-500/40 hover:text-apex-400"
-                  >
-                    <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    Ver asiento contable
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={getOrCreateChatMutation.isPending}
+                      onClick={() => void handleOpenOrderChat(order)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-apex-500/35 bg-apex-500/10 px-2.5 py-1 text-[11px] font-semibold text-apex-400 transition-colors hover:bg-apex-500/20 disabled:opacity-50"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Chat de la orden
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAuditTarget({
+                          id: order.id,
+                          orderNumber: order.order_number,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1 text-[11px] font-semibold text-text-secondary transition-colors hover:border-apex-500/40 hover:text-apex-400"
+                    >
+                      <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ver asiento contable
+                    </button>
+                  </div>
                 </header>
 
                 <div className="space-y-4 p-5">
