@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -23,6 +23,7 @@ import { useCart } from '../features/checkout/CartContext';
 import { isSafeUrl } from '../lib/sanitize';
 
 const SIDEBAR_STORAGE_KEY = 'apex_sidebar_collapsed';
+const TABLET_MEDIA_QUERY = '(min-width: 768px) and (max-width: 1023px)';
 
 function readSidebarCollapsed(): boolean {
   try {
@@ -30,6 +31,11 @@ function readSidebarCollapsed(): boolean {
   } catch {
     return false;
   }
+}
+
+function readIsTabletViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia(TABLET_MEDIA_QUERY).matches;
 }
 
 interface NavItem {
@@ -82,6 +88,8 @@ export function AppShell() {
   const navigate = useNavigate();
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
+  const [isTabletViewport, setIsTabletViewport] = useState<boolean>(readIsTabletViewport);
+  const [isTabletExpanded, setIsTabletExpanded] = useState<boolean>(false);
 
   const isReelsRoute = location.pathname === '/reels';
   const isChatsRoute =
@@ -109,7 +117,28 @@ export function AppShell() {
     'U'
   ).toUpperCase();
 
-  function toggleSidebar() {
+  useEffect(() => {
+    const mq = window.matchMedia(TABLET_MEDIA_QUERY);
+    const handleChange = (e: MediaQueryListEvent) => {
+      setIsTabletViewport(e.matches);
+      if (!e.matches) {
+        setIsTabletExpanded(false);
+      }
+    };
+    mq.addEventListener('change', handleChange);
+    return () => {
+      mq.removeEventListener('change', handleChange);
+    };
+  }, []);
+
+  const isEffectiveCollapsed =
+    isTabletViewport && isChatsRoute ? !isTabletExpanded : isSidebarCollapsed;
+
+  const toggleSidebar = useCallback(() => {
+    if (isTabletViewport && isChatsRoute) {
+      setIsTabletExpanded((prev) => !prev);
+      return;
+    }
     setIsSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -119,61 +148,54 @@ export function AppShell() {
       }
       return next;
     });
-  }
+  }, [isTabletViewport, isChatsRoute]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() !== 'b') return;
+      if (window.innerWidth < 768) return;
+      if (window.innerWidth < 1024 && !isChatsRoute) return;
+
+      const target = e.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          target.isContentEditable ||
+          target.closest('[contenteditable="true"]') !== null
+        ) {
+          return;
+        }
+      }
+
+      e.preventDefault();
+      toggleSidebar();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isChatsRoute, toggleSidebar]);
 
   async function handleSignOut() {
     await signOut();
     navigate('/', { replace: true });
   }
 
-  // En tablet (md) cuando estamos en /chats el rail es siempre compacto (68px);
-  // en laptop/desktop (lg+) obedece a la preferencia plegable del usuario (72px vs 244px).
-  const textLabelClass = isChatsRoute
-    ? isSidebarCollapsed
-      ? 'hidden'
-      : 'hidden lg:inline'
-    : isSidebarCollapsed
-      ? 'hidden'
-      : 'inline';
-
-  const expandedOnlyClass = isChatsRoute
-    ? isSidebarCollapsed
-      ? 'hidden'
-      : 'hidden lg:flex'
-    : isSidebarCollapsed
-      ? 'hidden'
-      : 'flex';
-
-  const collapsedOnlyClass = isChatsRoute
-    ? isSidebarCollapsed
-      ? 'flex'
-      : 'flex lg:hidden'
-    : isSidebarCollapsed
-      ? 'flex'
-      : 'hidden';
-
-  const navLinkAlignClass = isChatsRoute
-    ? isSidebarCollapsed
-      ? 'justify-center px-2'
-      : 'justify-center px-2 lg:justify-start lg:px-3.5'
-    : isSidebarCollapsed
-      ? 'justify-center px-2'
-      : 'justify-start px-3.5';
-
-  const headerAlignClass = isChatsRoute
-    ? isSidebarCollapsed
-      ? 'justify-center px-2'
-      : 'justify-center px-2 lg:justify-between lg:px-4'
-    : isSidebarCollapsed
-      ? 'justify-center px-2'
-      : 'justify-between px-4';
+  const navLinkAlignClass = isEffectiveCollapsed
+    ? 'justify-center px-2'
+    : 'justify-start px-3';
 
   const sidebarClasses = isChatsRoute
-    ? `group/sidebar relative hidden shrink-0 flex-col border-r border-border-subtle bg-surface-elevated transition-[width] duration-200 ease-out md:flex md:h-full md:w-[68px] ${
-        isSidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-[244px]'
+    ? `relative hidden shrink-0 flex-col border-r border-border-subtle bg-surface-elevated transition-[width] duration-200 ease-out md:flex md:h-full ${
+        isEffectiveCollapsed ? 'w-[68px] lg:w-[72px]' : 'w-[244px]'
       }`
-    : `group/sidebar relative hidden shrink-0 flex-col border-r border-border-subtle bg-surface-elevated transition-[width] duration-200 ease-out lg:sticky lg:top-0 lg:flex lg:h-screen ${
-        isSidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-[244px]'
+    : `relative hidden shrink-0 flex-col border-r border-border-subtle bg-surface-elevated transition-[width] duration-200 ease-out lg:sticky lg:top-0 lg:flex lg:h-screen ${
+        isEffectiveCollapsed ? 'w-[72px]' : 'w-[244px]'
       }`;
 
   const rootClasses = isChatsRoute
@@ -186,58 +208,64 @@ export function AppShell() {
     <div className={rootClasses}>
       {/* Sidebar izquierdo plegable (Desktop >=1024px siempre; Tablet >=768px en /chats como rail compacto 68px) */}
       <aside className={sidebarClasses}>
-        {/* Botón sutil flotante en la franja divisoria derecha (solo >=1024px) */}
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          title={isSidebarCollapsed ? 'Expandir menú' : 'Contraer menú'}
-          aria-label={isSidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'}
-          aria-expanded={!isSidebarCollapsed}
-          className="absolute top-5 -right-3 z-20 hidden h-6 w-6 items-center justify-center rounded-full border border-border-strong bg-surface-elevated text-text-secondary shadow-md transition-colors hover:border-apex-500 hover:text-apex-400 lg:inline-flex"
-        >
-          {isSidebarCollapsed ? (
-            <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-        </button>
-
         {/* Cabecera del sidebar */}
-        <div
-          className={`flex h-16 shrink-0 items-center border-b border-border-subtle ${headerAlignClass}`}
-        >
-          <Link
-            to="/"
-            title="APEX Pro"
-            className="flex items-center gap-2.5 overflow-hidden"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-apex-500 font-display text-lg font-extrabold text-surface-base">
-              A
-            </span>
-            <span
-              className={`truncate font-display text-lg font-bold tracking-tight ${textLabelClass}`}
-            >
-              APEX <span className="text-apex-400">Pro</span>
-            </span>
-          </Link>
-
-          {!isSidebarCollapsed && (
+        {isEffectiveCollapsed ? (
+          <>
+            <div className="flex h-16 shrink-0 items-center justify-center border-b border-white/8 px-2">
+              <Link
+                to="/"
+                title="APEX Pro"
+                aria-label="APEX Pro"
+                className="flex items-center justify-center overflow-hidden"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-apex-500 font-display text-lg font-extrabold text-surface-base">
+                  A
+                </span>
+              </Link>
+            </div>
             <button
               type="button"
               onClick={toggleSidebar}
-              title="Plegar menú"
-              aria-label="Plegar menú lateral"
-              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary lg:inline-flex"
+              title="Expandir menú (Ctrl+B)"
+              aria-label="Expandir menú lateral"
+              aria-expanded={false}
+              className="mx-auto mt-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-white/8 hover:text-white"
+            >
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </>
+        ) : (
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/8 px-4">
+            <Link
+              to="/"
+              title="APEX Pro"
+              className="flex items-center gap-2.5 overflow-hidden"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-apex-500 font-display text-lg font-extrabold text-surface-base">
+                A
+              </span>
+              <span className="truncate font-display text-lg font-bold tracking-tight">
+                APEX <span className="text-apex-400">Pro</span>
+              </span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              title="Contraer menú (Ctrl+B)"
+              aria-label="Contraer menú lateral"
+              aria-expanded={true}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/8 hover:text-white"
             >
               <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Navegación principal */}
         <nav
           aria-label="Navegación principal"
-          className="flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-2.5 py-4"
+          className="flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto px-2.5 py-2.5"
         >
           {DESKTOP_NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -247,32 +275,31 @@ export function AppShell() {
               title={label}
               aria-label={label}
               className={({ isActive }) =>
-                `relative flex h-11 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${navLinkAlignClass} ${
+                `relative flex h-9 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${navLinkAlignClass} ${
                   isActive
                     ? 'bg-apex-500/15 text-apex-400'
                     : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
                 }`
               }
             >
-              <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                {to === '/chats' && totalUnreadCount > 0 && (
-                  <span
-                    className={`absolute -top-2 -right-2.5 h-4 min-w-[1rem] items-center justify-center rounded-full bg-apex-500 px-1 font-mono text-[9px] font-bold text-surface-base shadow ${collapsedOnlyClass}`}
-                  >
+              <span className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                {to === '/chats' && totalUnreadCount > 0 && isEffectiveCollapsed && (
+                  <span className="absolute -top-2 -right-2.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-apex-500 px-1 font-mono text-[9px] font-bold text-surface-base shadow">
                     {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
                   </span>
                 )}
               </span>
 
-              <span className={`flex-1 truncate ${textLabelClass}`}>{label}</span>
-
-              {to === '/chats' && totalUnreadCount > 0 && (
-                <span
-                  className={`h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-apex-500 px-1.5 font-mono text-[10px] font-bold text-surface-base ${expandedOnlyClass}`}
-                >
-                  {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
-                </span>
+              {!isEffectiveCollapsed && (
+                <>
+                  <span className="flex-1 truncate">{label}</span>
+                  {to === '/chats' && totalUnreadCount > 0 && (
+                    <span className="flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-apex-500 px-1.5 font-mono text-[10px] font-bold text-surface-base">
+                      {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                    </span>
+                  )}
+                </>
               )}
             </NavLink>
           ))}
@@ -283,25 +310,25 @@ export function AppShell() {
               title="Admin"
               aria-label="Admin"
               className={({ isActive }) =>
-                `flex h-11 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${navLinkAlignClass} ${
+                `flex h-9 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${navLinkAlignClass} ${
                   isActive
                     ? 'bg-apex-500/15 text-apex-400'
                     : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
                 }`
               }
             >
-              <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className={`truncate ${textLabelClass}`}>Admin</span>
+              <ShieldCheck className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              {!isEffectiveCollapsed && <span className="truncate">Admin</span>}
             </NavLink>
           )}
 
-          <div className="my-3 border-t border-border-subtle pt-3">
+          <div className="my-2 border-t border-border-subtle pt-2">
             <NavLink
               to="/diagnostico"
               title="Diagnóstico Supabase"
               aria-label="Diagnóstico Supabase"
               className={({ isActive }) =>
-                `flex h-10 items-center gap-3 rounded-xl text-xs font-medium transition-colors ${navLinkAlignClass} ${
+                `flex h-8 items-center gap-3 rounded-xl text-xs font-medium transition-colors ${navLinkAlignClass} ${
                   isActive
                     ? 'bg-surface-muted text-apex-400'
                     : 'text-text-muted hover:bg-surface-muted hover:text-text-secondary'
@@ -309,26 +336,22 @@ export function AppShell() {
               }
             >
               <Activity className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className={`truncate ${textLabelClass}`}>Diagnóstico Supabase</span>
+              {!isEffectiveCollapsed && (
+                <span className="truncate">Diagnóstico Supabase</span>
+              )}
             </NavLink>
           </div>
         </nav>
 
         {/* Pie del sidebar: Cuenta + Cerrar sesión */}
-        <div className="shrink-0 border-t border-border-subtle p-2.5 lg:p-3">
+        <div className="shrink-0 border-t border-border-subtle p-2.5">
           {user ? (
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Link
                 to="/perfil"
                 title={displayName}
                 className={`flex items-center gap-3 rounded-xl bg-surface-muted p-2 transition-colors hover:bg-surface-hover ${
-                  isChatsRoute
-                    ? isSidebarCollapsed
-                      ? 'justify-center'
-                      : 'justify-center lg:justify-start lg:p-2.5'
-                    : isSidebarCollapsed
-                      ? 'justify-center'
-                      : 'justify-start p-2.5'
+                  isEffectiveCollapsed ? 'justify-center' : 'justify-start'
                 }`}
               >
                 {avatarSrc ? (
@@ -336,19 +359,21 @@ export function AppShell() {
                     src={avatarSrc}
                     alt={displayName}
                     referrerPolicy="no-referrer"
-                    className="h-9 w-9 shrink-0 rounded-full border border-border-strong object-cover"
+                    className="h-8 w-8 shrink-0 rounded-full border border-border-strong object-cover"
                   />
                 ) : (
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-apex-500/20 font-display text-sm font-bold text-apex-400">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-apex-500/20 font-display text-xs font-bold text-apex-400">
                     {userInitial}
                   </span>
                 )}
-                <div className={`min-w-0 flex-1 flex-col ${expandedOnlyClass}`}>
-                  <p className="truncate text-sm font-semibold text-text-primary">
-                    {displayName}
-                  </p>
-                  <p className="truncate text-xs text-text-muted">{user.email}</p>
-                </div>
+                {!isEffectiveCollapsed && (
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <p className="truncate text-sm font-semibold text-text-primary">
+                      {displayName}
+                    </p>
+                    <p className="truncate text-xs text-text-muted">{user.email}</p>
+                  </div>
+                )}
               </Link>
 
               <button
@@ -356,18 +381,12 @@ export function AppShell() {
                 onClick={() => void handleSignOut()}
                 title="Cerrar sesión"
                 aria-label="Cerrar sesión"
-                className={`flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle text-xs font-semibold text-text-secondary transition-colors hover:border-border-strong hover:bg-surface-muted hover:text-text-primary ${
-                  isChatsRoute
-                    ? isSidebarCollapsed
-                      ? 'px-0'
-                      : 'px-0 lg:px-3'
-                    : isSidebarCollapsed
-                      ? 'px-0'
-                      : 'px-3'
+                className={`flex h-8 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle text-xs font-semibold text-text-secondary transition-colors hover:border-border-strong hover:bg-surface-muted hover:text-text-primary ${
+                  isEffectiveCollapsed ? 'px-0' : 'px-3'
                 }`}
               >
                 <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className={textLabelClass}>Cerrar sesión</span>
+                {!isEffectiveCollapsed && <span>Cerrar sesión</span>}
               </button>
             </div>
           ) : (
@@ -375,24 +394,24 @@ export function AppShell() {
               to="/auth"
               title="Iniciar sesión"
               aria-label="Iniciar sesión"
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-apex-500 px-2 text-sm font-semibold text-surface-base transition-colors hover:bg-apex-600"
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-apex-500 px-2 text-sm font-semibold text-surface-base transition-colors hover:bg-apex-600"
             >
               <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className={textLabelClass}>Iniciar sesión</span>
+              {!isEffectiveCollapsed && <span>Iniciar sesión</span>}
             </Link>
           )}
 
-          <div
-            className={`mt-3 items-center justify-center gap-3 text-xs text-text-muted ${expandedOnlyClass}`}
-          >
-            <Link to="/terminos" className="hover:text-text-secondary">
-              Términos
-            </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/privacidad" className="hover:text-text-secondary">
-              Privacidad
-            </Link>
-          </div>
+          {!isEffectiveCollapsed && (
+            <div className="mt-2 flex items-center justify-center gap-3 text-[11px] text-text-muted">
+              <Link to="/terminos" className="hover:text-text-secondary">
+                Términos
+              </Link>
+              <span aria-hidden="true">·</span>
+              <Link to="/privacidad" className="hover:text-text-secondary">
+                Privacidad
+              </Link>
+            </div>
+          )}
         </div>
       </aside>
 
