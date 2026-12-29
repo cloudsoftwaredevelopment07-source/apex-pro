@@ -25,9 +25,21 @@ export function ChatsPage() {
   const activeChat = chatId ? (chats.find((c) => c.id === chatId) ?? null) : null;
 
   return (
-    <div className="chat-shell">
+    <div
+      className={`chat-shell ${
+        chatId
+          ? 'fixed inset-0 z-40 h-[100dvh] md:static md:inset-auto md:z-auto md:h-full'
+          : ''
+      }`}
+    >
       {/* Left pane: Inbox list (hidden on mobile <768px when inside an active thread) */}
-      <div className={chatId ? 'hidden min-h-0 md:block' : 'block min-h-0'}>
+      <div
+        className={
+          chatId
+            ? 'hidden min-h-0 min-w-0 overflow-hidden md:block'
+            : 'block min-h-0 min-w-0 overflow-hidden'
+        }
+      >
         <ChatInboxList
           chats={chats}
           currentUserId={user.id}
@@ -40,11 +52,17 @@ export function ChatsPage() {
       </div>
 
       {/* Right pane: Active thread (hidden on mobile <768px when viewing inbox list) */}
-      <div className={chatId ? 'block min-h-0' : 'hidden min-h-0 md:block'}>
+      <div
+        className={
+          chatId
+            ? 'block min-h-0 min-w-0 overflow-hidden'
+            : 'hidden min-h-0 min-w-0 overflow-hidden md:block'
+        }
+      >
         {activeChat ? (
           <ChatThreadView chat={activeChat} currentUserId={user.id} />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-3 bg-surface-base px-6 text-center">
+          <div className="flex h-full min-h-0 min-w-0 flex-col items-center justify-center gap-3 bg-[#0B1116] px-6 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border-subtle bg-surface-elevated text-apex-400">
               <MessageCircle className="h-8 w-8" aria-hidden="true" />
             </span>

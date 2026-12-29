@@ -125,11 +125,11 @@ export function ChatComposer({
   }
 
   return (
-    <div className="chat-composer shrink-0 border-t border-border-subtle bg-surface-elevated px-3 pt-2.5">
+    <div className="chat-composer shrink-0 border-t border-white/[0.06] bg-[#111920] px-2.5 pt-2 sm:px-3">
       {riskWarning && pendingBody && (
         <div
           role="alert"
-          className="mb-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100"
+          className="mb-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100"
         >
           <div className="flex items-start gap-2">
             <ShieldAlert
@@ -179,7 +179,7 @@ export function ChatComposer({
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="flex items-end gap-2 pb-2.5">
+      <form onSubmit={handleSubmit} className="flex items-end gap-2 pb-2">
         <input
           ref={fileInputRef}
           type="file"
@@ -190,45 +190,49 @@ export function ChatComposer({
           id="chat-image-upload-input"
         />
 
-        <button
-          type="button"
-          disabled={disabled || mediaBusy}
-          onClick={() => fileInputRef.current?.click()}
-          aria-label="Adjuntar imagen"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-muted text-text-secondary transition-colors hover:border-apex-500/40 hover:text-apex-400 disabled:opacity-50"
-        >
-          {mediaBusy ? (
-            <Loader2 className="h-4 w-4 animate-spin text-apex-400" aria-hidden="true" />
-          ) : (
-            <ImagePlus className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+        {/* Cápsula redondeada estilo WhatsApp */}
+        <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-white/10 bg-[#18222B] px-1.5 py-1 transition-colors focus-within:border-apex-500/60">
+          <button
+            type="button"
+            disabled={disabled || mediaBusy}
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Adjuntar imagen"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-white/10 hover:text-apex-400 disabled:opacity-50"
+          >
+            {mediaBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin text-apex-400" aria-hidden="true" />
+            ) : (
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
 
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          maxLength={2000}
-          disabled={disabled}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (riskWarning) {
-              setRiskWarning(null);
-              setPendingBody(null);
-            }
-            onTyping();
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder="Escribe un mensaje..."
-          aria-label="Escribe un mensaje"
-          className="chat-textarea flex-1 overflow-y-auto rounded-2xl border border-border-subtle bg-surface-base px-4 py-2 text-sm leading-snug text-text-primary placeholder:text-text-muted focus:border-apex-500 focus:outline-none disabled:opacity-50"
-        />
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            maxLength={2000}
+            disabled={disabled}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (riskWarning) {
+                setRiskWarning(null);
+                setPendingBody(null);
+              }
+              onTyping();
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Escribe un mensaje..."
+            aria-label="Escribe un mensaje"
+            className="chat-textarea min-w-0 flex-1 overflow-y-auto bg-transparent px-1.5 py-1.5 text-sm leading-snug text-text-primary placeholder:text-text-muted focus:outline-none disabled:opacity-50"
+          />
+        </div>
 
+        {/* Botón circular verde APEX */}
         <button
           type="submit"
           disabled={disabled || !text.trim()}
           aria-label="Enviar mensaje"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-apex-500 text-surface-base transition-colors hover:bg-apex-600 disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-apex-500 text-surface-base shadow-md transition-colors hover:bg-apex-600 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
         </button>

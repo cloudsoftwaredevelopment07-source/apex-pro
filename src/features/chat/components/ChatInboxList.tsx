@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Loader2, MessageCircle, Search } from 'lucide-react';
+import { ArrowLeft, Loader2, MessageCircle, Package, Search } from 'lucide-react';
 import { formatUsernameHandle, isSafeUrl } from '../../../lib/sanitize';
 import {
   getChatCoverUrl,
   getChatUnreadCount,
   type ChatInboxItem,
 } from '../queries';
+
+type InboxFilter = 'all' | 'unread' | 'with_order';
 
 function formatRelativeTime(iso: string): string {
   const date = new Date(iso);
@@ -59,11 +61,23 @@ export function ChatInboxList({
   onSelectChat,
 }: ChatInboxListProps) {
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<InboxFilter>('all');
+
+  const unreadChatsCount = useMemo(
+    () => chats.filter((c) => getChatUnreadCount(c, currentUserId) > 0).length,
+    [chats, currentUserId],
+  );
 
   const filteredChats = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return chats;
     return chats.filter((chat) => {
+      if (filter === 'unread' && getChatUnreadCount(chat, currentUserId) === 0) {
+        return false;
+      }
+      if (filter === 'with_order' && !chat.order_id) {
+        return false;
+      }
+      if (!q) return true;
       const other = chat.buyer_id === currentUserId ? chat.seller : chat.buyer;
       const hay = [
         other?.username ?? '',
@@ -75,26 +89,26 @@ export function ChatInboxList({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [chats, currentUserId, search]);
+  }, [chats, currentUserId, filter, search]);
 
   return (
-    <aside className="flex h-full flex-col border-r border-border-subtle bg-surface-elevated">
-      <header className="shrink-0 space-y-3 border-b border-border-subtle px-4 pt-4 pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+    <aside className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden border-r border-border-subtle bg-surface-elevated">
+      <header className="shrink-0 space-y-2.5 border-b border-border-subtle px-3.5 pt-3.5 pb-3 sm:px-4">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               to="/"
               aria-label="Volver al inicio"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-surface-muted text-text-secondary hover:text-text-primary lg:hidden"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-muted text-text-secondary hover:text-text-primary md:hidden"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <h1 className="font-display text-lg font-bold text-text-primary">
+            <h1 className="truncate font-display text-lg font-bold text-text-primary">
               Mensajes
             </h1>
           </div>
-          <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-[11px] font-semibold text-text-muted">
-            {chats.length}
+          <span className="shrink-0 rounded-full bg-surface-muted px-2.5 py-0.5 text-[11px] font-semibold text-text-muted">
+            {filteredChats.length}
           </span>
         </div>
 
@@ -109,12 +123,65 @@ export function ChatInboxList({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar conversación o artículo..."
             aria-label="Buscar conversación"
-            className="h-9 w-full rounded-xl border border-border-subtle bg-surface-base pr-3 pl-9 text-xs text-text-primary placeholder:text-text-muted focus:border-apex-500 focus:outline-none"
+            className="h-9 w-full min-w-0 rounded-xl border border-border-subtle bg-surface-base pr-3 pl-9 text-xs text-text-primary placeholder:text-text-muted focus:border-apex-500 focus:outline-none"
           />
+        </div>
+
+        {/* Chips de filtro estilo WhatsApp Web */}
+        <div
+          role="tablist"
+          aria-label="Filtrar conversaciones"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'all'}
+            onClick={() => setFilter('all')}
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+              filter === 'all'
+                ? 'bg-apex-500/20 text-apex-400'
+                : 'bg-surface-muted text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            Todos
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'unread'}
+            onClick={() => setFilter('unread')}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+              filter === 'unread'
+                ? 'bg-apex-500/20 text-apex-400'
+                : 'bg-surface-muted text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <span>No leídos</span>
+            {unreadChatsCount > 0 && (
+              <span className="font-mono text-[10px]">{unreadChatsCount}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'with_order'}
+            onClick={() => setFilter('with_order')}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+              filter === 'with_order'
+                ? 'bg-apex-500/20 text-apex-400'
+                : 'bg-surface-muted text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <Package className="h-3 w-3" aria-hidden="true" />
+            <span>Con orden</span>
+          </button>
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto pb-20 lg:pb-2">
+      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center gap-2 py-14 text-xs text-text-secondary">
             <Loader2 className="h-5 w-5 animate-spin text-apex-500" aria-hidden="true" />
@@ -130,13 +197,13 @@ export function ChatInboxList({
               <MessageCircle className="h-6 w-6" aria-hidden="true" />
             </span>
             <p className="font-display text-sm font-bold text-text-primary">
-              {search.trim()
+              {search.trim() || filter !== 'all'
                 ? 'Sin coincidencias'
                 : 'Aún no tienes conversaciones'}
             </p>
             <p className="text-xs text-text-secondary">
-              {search.trim()
-                ? 'Prueba buscando otro usuario o nombre de producto.'
+              {search.trim() || filter !== 'all'
+                ? 'Prueba cambiando el filtro o buscando otro término.'
                 : 'Abre cualquier publicación para chatear con el vendedor o enviar una oferta.'}
             </p>
           </div>
@@ -157,11 +224,11 @@ export function ChatInboxList({
               const isActive = chat.id === activeChatId;
 
               return (
-                <li key={chat.id}>
+                <li key={chat.id} className="min-w-0">
                   <button
                     type="button"
                     onClick={() => onSelectChat(chat.id)}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${
+                    className={`flex w-full min-w-0 items-center gap-3 px-3.5 py-3 text-left transition-colors sm:px-4 ${
                       isActive
                         ? 'bg-apex-500/12'
                         : 'hover:bg-surface-muted/70'
@@ -189,9 +256,9 @@ export function ChatInboxList({
                       )}
                     </div>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="truncate text-sm font-semibold text-text-primary">
+                    <div className="min-w-0 flex-1 overflow-hidden">
+                      <div className="flex min-w-0 items-baseline justify-between gap-2">
+                        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary">
                           {otherHandle}
                         </p>
                         <span
@@ -205,12 +272,20 @@ export function ChatInboxList({
                         </span>
                       </div>
 
-                      <p className="truncate text-[11px] font-medium text-text-secondary">
-                        {chat.product?.title || 'Artículo'}
-                      </p>
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-text-secondary">
+                          {chat.product?.title || 'Artículo'}
+                        </p>
+                        {chat.order_id && (
+                          <Package
+                            className="h-3 w-3 shrink-0 text-apex-400"
+                            aria-label="Con orden vinculada"
+                          />
+                        )}
+                      </div>
 
-                      <div className="mt-0.5 flex items-center justify-between gap-2">
-                        <p className="truncate text-xs text-text-muted">
+                      <div className="mt-0.5 flex min-w-0 items-center justify-between gap-2">
+                        <p className="min-w-0 flex-1 truncate text-xs text-text-muted">
                           {chat.last_message_preview || 'Conversación iniciada'}
                         </p>
                         {unread > 0 && (

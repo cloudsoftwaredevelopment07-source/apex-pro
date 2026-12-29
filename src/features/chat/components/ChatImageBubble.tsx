@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Loader2, Maximize2, X } from 'lucide-react';
 import { getSignedChatImageUrl } from '../services/chatMedia';
 
@@ -6,12 +6,14 @@ interface ChatImageBubbleProps {
   storagePath?: string;
   localBlob?: Blob;
   alt: string;
+  metaOverlay?: ReactNode;
 }
 
 export function ChatImageBubble({
   storagePath,
   localBlob,
   alt,
+  metaOverlay,
 }: ChatImageBubbleProps) {
   const [srcUrl, setSrcUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,7 +59,7 @@ export function ChatImageBubble({
 
   if (loading) {
     return (
-      <div className="flex h-44 w-56 items-center justify-center rounded-xl bg-black/30 text-text-muted">
+      <div className="flex h-44 w-full max-w-[min(280px,72vw)] items-center justify-center rounded-xl bg-black/30 text-text-muted sm:max-w-[320px]">
         <Loader2 className="h-5 w-5 animate-spin text-apex-400" aria-hidden="true" />
       </div>
     );
@@ -65,7 +67,7 @@ export function ChatImageBubble({
 
   if (!srcUrl) {
     return (
-      <div className="flex h-24 w-52 items-center justify-center rounded-xl bg-black/30 px-3 text-center text-xs text-text-muted">
+      <div className="flex h-24 w-full max-w-[min(280px,72vw)] items-center justify-center rounded-xl bg-black/30 px-3 text-center text-xs text-text-muted sm:max-w-[320px]">
         No se pudo cargar la imagen privada.
       </div>
     );
@@ -76,16 +78,29 @@ export function ChatImageBubble({
       <button
         type="button"
         onClick={() => setLightboxOpen(true)}
-        className="group relative block overflow-hidden rounded-xl bg-black"
+        className="group relative block w-full max-w-[min(280px,72vw)] overflow-hidden rounded-xl bg-black sm:max-w-[320px]"
         aria-label="Ampliar imagen"
       >
         <img
           src={srcUrl}
           alt={alt}
           loading="lazy"
-          className="max-h-72 w-full max-w-[280px] object-cover transition-transform group-hover:scale-[1.02]"
+          className="max-h-[280px] w-full rounded-xl object-cover transition-transform group-hover:scale-[1.015]"
         />
-        <span className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100">
+
+        {metaOverlay && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end bg-gradient-to-t from-black/75 via-black/30 to-transparent px-2.5 pt-5 pb-1.5 text-[10px] leading-none text-white/95">
+            <span className="inline-flex items-center gap-1 drop-shadow">
+              {metaOverlay}
+            </span>
+          </div>
+        )}
+
+        <span
+          className={`absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 ${
+            metaOverlay ? '' : ''
+          }`}
+        >
           <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       </button>

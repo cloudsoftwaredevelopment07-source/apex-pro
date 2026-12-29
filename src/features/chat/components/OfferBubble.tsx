@@ -170,7 +170,7 @@ export function OfferBubble({
   }
 
   return (
-    <div className="w-[270px] max-w-full rounded-2xl border border-apex-500/35 bg-surface-elevated p-3.5 text-text-primary shadow-md sm:w-[300px]">
+    <div className="w-full min-w-[232px] max-w-[300px] rounded-2xl border border-[#00A86B]/35 bg-[#162028] p-3.5 text-text-primary shadow-md sm:w-[300px]">
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-apex-400">
           <Tag className="h-3.5 w-3.5" aria-hidden="true" />

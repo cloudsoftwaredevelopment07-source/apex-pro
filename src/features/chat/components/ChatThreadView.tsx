@@ -371,23 +371,23 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
 
   function renderChecks(seq: number) {
     if (seq <= otherReadSeq) {
-      return <CheckCheck className="h-3.5 w-3.5 text-sky-400" aria-label="Leído" />;
+      return <CheckCheck className="h-3.5 w-3.5 text-[#53D8FB]" aria-label="Leído" />;
     }
     if (seq <= otherDeliveredSeq) {
       return (
         <CheckCheck
-          className="h-3.5 w-3.5 text-emerald-100/75"
+          className="h-3.5 w-3.5 text-white/75"
           aria-label="Entregado"
         />
       );
     }
-    return <Check className="h-3.5 w-3.5 text-emerald-100/75" aria-label="Enviado" />;
+    return <Check className="h-3.5 w-3.5 text-white/75" aria-label="Enviado" />;
   }
 
   return (
-    <section className="relative flex h-full min-h-0 flex-col bg-surface-base">
+    <section className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#0B1116]">
       {/* Thread Header */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-surface-elevated px-3 py-2.5 sm:px-4">
+      <header className="flex shrink-0 items-center justify-between gap-2.5 border-b border-white/[0.06] bg-surface-elevated px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             to="/chats"
@@ -435,45 +435,47 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
         </div>
       </header>
 
-      {/* Sticky Product / Order Banner */}
+      {/* Ultra-compact Sticky Product / Order Banner */}
       {product && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-border-subtle bg-surface-elevated/90 px-3 py-2 sm:px-4">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#141C23] px-3 py-2 sm:px-4">
           <Link
             to={`/p/${product.slug}`}
-            className="flex min-w-0 flex-1 items-center gap-2.5 hover:opacity-90"
+            className="flex min-w-0 flex-1 items-center gap-2 hover:opacity-90"
           >
             {coverUrl ? (
               <img
                 src={coverUrl}
                 alt={product.title}
-                className="h-10 w-10 shrink-0 rounded-lg border border-border-subtle object-cover"
+                className="h-9 w-9 shrink-0 rounded-lg border border-white/10 object-cover"
               />
             ) : (
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-text-muted">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-text-muted">
                 <Package className="h-4 w-4" aria-hidden="true" />
               </span>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-text-primary">
                 {product.title}
               </p>
-              <p className="font-mono text-xs font-bold text-apex-400">
+              <p className="truncate font-mono text-[11px] font-bold text-apex-400">
                 {formatMinorCurrency(product.price_minor, product.currency_code)}
               </p>
             </div>
           </Link>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {chat.order && (
               <Link
                 to="/pedidos"
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                title={ORDER_STATUS_META[chat.order.status]?.label ?? chat.order.order_number}
+                className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px] font-semibold sm:text-[11px] ${
                   ORDER_STATUS_META[chat.order.status]?.badgeClass ??
                   'border-border-strong bg-surface-muted text-text-secondary'
                 }`}
               >
-                <Package className="h-3 w-3" aria-hidden="true" />
-                {chat.order.order_number}
+                <Package className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{chat.order.order_number}</span>
+                <span className="sm:hidden">Orden</span>
               </Link>
             )}
 
@@ -481,21 +483,16 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
               <button
                 type="button"
                 onClick={() => setOfferModalOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-apex-500/40 bg-apex-500/15 px-3 text-xs font-semibold text-apex-400 transition-colors hover:bg-apex-500/25"
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-apex-500/40 bg-apex-500/15 px-2.5 text-[11px] font-semibold text-apex-400 transition-colors hover:bg-apex-500/25 sm:h-8 sm:px-3 sm:text-xs"
               >
-                <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Hacer oferta</span>
+                <Tag className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Hacer oferta</span>
+                <span className="sm:hidden">Ofertar</span>
               </button>
             )}
           </div>
         </div>
       )}
-
-      {/* Fixed Security Banner */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle/70 bg-apex-500/5 px-3 py-1.5 text-[11px] text-emerald-100/85 sm:px-4">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-apex-400" aria-hidden="true" />
-        <span className="truncate sm:whitespace-normal">{FIXED_SAFETY_BANNER}</span>
-      </div>
 
       {/* Scrollable Messages Area (column-reverse) */}
       <div
@@ -503,7 +500,7 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
         onScroll={handleScroll}
         role="log"
         aria-live="polite"
-        className="chat-messages relative flex-1 px-3 py-3 sm:px-5"
+        className="chat-messages relative flex-1 px-2.5 py-2.5 sm:px-5"
       >
         {messagesQuery.isLoading ? (
           <div className="flex h-full items-center justify-center gap-2 text-xs text-text-secondary">
@@ -520,15 +517,15 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
         ) : (
           <>
             {dayBucketsDesc.length === 0 ? (
-              <div className="mx-auto my-auto max-w-xs rounded-2xl border border-border-subtle bg-surface-elevated p-5 text-center text-xs text-text-secondary">
+              <div className="mx-auto my-auto max-w-xs rounded-2xl border border-white/[0.08] bg-[#18222B]/90 p-5 text-center text-xs text-text-secondary shadow-sm">
                 Envía un mensaje o haz una oferta para negociar de forma segura dentro de
                 APEX Pro.
               </div>
             ) : (
               dayBucketsDesc.map((bucket) => (
                 <div key={bucket.dayKey} className="chat-day-group">
-                  <div className="chat-date-pill">
-                    <span className="rounded-full border border-border-subtle bg-surface-elevated/95 px-3 py-1 text-[11px] font-medium text-text-secondary shadow-sm backdrop-blur-sm">
+                  <div className="chat-date-row">
+                    <span className="rounded-full border border-white/[0.08] bg-[#18222B]/95 px-3 py-1 text-[11px] font-medium text-text-secondary shadow-sm backdrop-blur-sm">
                       {bucket.label}
                     </span>
                   </div>
@@ -540,8 +537,8 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
 
                     if (isSystem) {
                       return (
-                        <div key={item.key} className="my-2 flex justify-center">
-                          <span className="rounded-full border border-border-subtle bg-surface-elevated px-3.5 py-1 text-center text-[11px] font-medium text-text-secondary">
+                        <div key={item.key} className="my-2 flex w-full justify-center px-2">
+                          <span className="rounded-full border border-white/[0.08] bg-[#18222B]/90 px-3.5 py-1 text-center text-[11px] font-medium text-text-secondary">
                             {item.msg.body}
                           </span>
                         </div>
@@ -558,44 +555,62 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
                       Math.abs(
                         Date.parse(item.createdAt) - Date.parse(prev!.createdAt),
                       ) < THREE_MIN_MS;
+                    const isFirstInBurst = !isGrouped;
 
                     if (item.kind === 'outbox') {
                       const rec = item.rec;
+                      const isImageOnly = rec.messageType === 'image' && !rec.body;
+                      const outboxMeta = (
+                        <>
+                          <span>{formatHour(rec.createdAt)}</span>
+                          {rec.status === 'failed' ? (
+                            <AlertCircle
+                              className="h-3 w-3 text-red-300"
+                              aria-label="Error al enviar"
+                            />
+                          ) : (
+                            <Clock
+                              className="h-3 w-3 text-white/75"
+                              aria-label="En cola"
+                            />
+                          )}
+                        </>
+                      );
+
                       return (
                         <div
                           key={item.key}
                           data-grouped={isGrouped}
-                          className="chat-msg-row justify-end"
+                          className="chat-msg-row justify-end pr-1"
                         >
                           <div className="chat-bubble-wrap space-y-1">
-                            <div className="rounded-2xl rounded-br-sm border border-apex-500/35 bg-apex-700/75 px-3 py-2 text-sm text-white">
+                            <div
+                              data-first={isFirstInBurst}
+                              className={`chat-bubble-own relative rounded-2xl border border-[#00A86B]/30 bg-[#005C4B]/85 text-sm text-white shadow-sm ${
+                                isImageOnly ? 'p-1.5' : 'px-3 py-2'
+                              }`}
+                            >
                               {rec.messageType === 'image' && (
-                                <div className="mb-1.5">
+                                <div className={rec.body ? 'mb-1.5' : ''}>
                                   <ChatImageBubble
                                     localBlob={rec.imageBlob}
                                     storagePath={rec.payload.storage_path as string | undefined}
                                     alt={rec.body || 'Imagen adjunta'}
+                                    metaOverlay={isImageOnly ? outboxMeta : undefined}
                                   />
                                 </div>
                               )}
                               {rec.body && (
                                 <p className="chat-bubble-text">{rec.body}</p>
                               )}
-                              <span className="chat-bubble-meta text-emerald-100/80">
-                                <span>{formatHour(rec.createdAt)}</span>
-                                {rec.status === 'failed' ? (
-                                  <AlertCircle
-                                    className="h-3 w-3 text-red-300"
-                                    aria-label="Error al enviar"
-                                  />
-                                ) : (
-                                  <Clock
-                                    className="h-3 w-3 text-emerald-100/80"
-                                    aria-label="En cola"
-                                  />
-                                )}
-                              </span>
-                              <div className="clear-both" />
+                              {!isImageOnly && (
+                                <>
+                                  <span className="chat-bubble-meta text-white/75">
+                                    {outboxMeta}
+                                  </span>
+                                  <div className="clear-both" />
+                                </>
+                              )}
                             </div>
 
                             {rec.status === 'failed' && (
@@ -633,7 +648,7 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
                         <div
                           key={item.key}
                           data-grouped={isGrouped}
-                          className={`chat-msg-row ${isMine ? 'justify-end' : 'justify-start'}`}
+                          className={`chat-msg-row ${isMine ? 'justify-end pr-1' : 'justify-start pl-1'}`}
                         >
                           <div className="chat-bubble-wrap">
                             <OfferBubble
@@ -659,25 +674,36 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
                     }
 
                     const imgPayload = msg.payload as ChatImagePayload;
+                    const isImageOnly = msg.message_type === 'image' && !msg.body && !msg.flagged_risk;
+                    const msgMeta = (
+                      <>
+                        <span>{formatHour(msg.created_at)}</span>
+                        {isMine && renderChecks(Number(msg.seq))}
+                      </>
+                    );
 
                     return (
                       <div
                         key={item.key}
                         data-grouped={isGrouped}
-                        className={`chat-msg-row ${isMine ? 'justify-end' : 'justify-start'}`}
+                        className={`chat-msg-row ${isMine ? 'justify-end pr-1' : 'justify-start pl-1'}`}
                       >
                         <div
-                          className={`chat-bubble-wrap rounded-2xl px-3 py-2 text-sm shadow-sm ${
+                          data-first={isFirstInBurst}
+                          className={`chat-bubble-wrap relative rounded-2xl text-sm shadow-sm ${
+                            isImageOnly ? 'p-1.5' : 'px-3 py-2'
+                          } ${
                             isMine
-                              ? 'rounded-br-sm bg-apex-700 text-white'
-                              : 'rounded-bl-sm border border-border-subtle bg-surface-elevated text-text-primary'
+                              ? 'chat-bubble-own border border-[#00A86B]/30 bg-[#005C4B] text-white'
+                              : 'chat-bubble-other border border-white/[0.08] bg-[#1A232B] text-text-primary'
                           }`}
                         >
                           {msg.message_type === 'image' && (
-                            <div className={msg.body ? 'mb-1.5' : ''}>
+                            <div className={msg.body || msg.flagged_risk ? 'mb-1.5' : ''}>
                               <ChatImageBubble
                                 storagePath={imgPayload.storage_path}
                                 alt={msg.body || 'Imagen del chat'}
+                                metaOverlay={isImageOnly ? msgMeta : undefined}
                               />
                             </div>
                           )}
@@ -691,15 +717,18 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
                             </p>
                           )}
 
-                          <span
-                            className={`chat-bubble-meta ${
-                              isMine ? 'text-emerald-100/80' : 'text-text-muted'
-                            }`}
-                          >
-                            <span>{formatHour(msg.created_at)}</span>
-                            {isMine && renderChecks(Number(msg.seq))}
-                          </span>
-                          <div className="clear-both" />
+                          {!isImageOnly && (
+                            <>
+                              <span
+                                className={`chat-bubble-meta ${
+                                  isMine ? 'text-white/75' : 'text-text-muted'
+                                }`}
+                              >
+                                {msgMeta}
+                              </span>
+                              <div className="clear-both" />
+                            </>
+                          )}
                         </div>
                       </div>
                     );
@@ -707,6 +736,14 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
                 </div>
               ))
             )}
+
+            {/* Píldora de seguridad movida dentro del área desplazable (inicio visual del hilo) */}
+            <div className="my-3 flex w-full shrink-0 justify-center px-2">
+              <div className="inline-flex max-w-md items-center gap-2 rounded-xl border border-apex-500/20 bg-[#18222B]/90 px-3.5 py-2 text-center text-[11px] leading-snug text-emerald-100/85 shadow-sm">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-apex-400" aria-hidden="true" />
+                <span>{FIXED_SAFETY_BANNER}</span>
+              </div>
+            </div>
 
             {/* Upward pagination sentinel (visually at the top due to column-reverse) */}
             <div ref={topSentinelRef} className="flex min-h-[28px] shrink-0 items-center justify-center">
@@ -727,7 +764,7 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
           type="button"
           onClick={scrollToBottom}
           aria-label="Ir al último mensaje"
-          className="fixed right-5 bottom-24 z-20 inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong bg-surface-elevated px-3 text-xs font-semibold text-text-primary shadow-lg hover:bg-surface-hover lg:absolute lg:bottom-20"
+          className="absolute right-4 bottom-20 z-20 inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong bg-surface-elevated px-3 text-xs font-semibold text-text-primary shadow-lg hover:bg-surface-hover"
         >
           <ArrowDown className="h-4 w-4 text-apex-400" aria-hidden="true" />
           {scrolledUpCount > 0 && (

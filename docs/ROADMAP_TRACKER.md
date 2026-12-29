@@ -136,6 +136,7 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
   - [x] `ChatInboxProvider.tsx` (canal global único `user_inbox:${user.id}` con `setAuth()` y `private: true`) + badge real de no leídos en `AppShell.tsx` + ocultamiento de barra inferior móvil en `/chats/:chatId`.
   - [x] `useChatRealtime.ts` (`chat:${chatId}` privado con `new_message`, `offer_updated`, `cursor_updated`, `typing` throttled 3s y `presence` en vivo), `ChatsPage.tsx`, `ChatInboxList.tsx`, `ChatThreadView.tsx`, `ChatComposer.tsx`, `ChatImageBubble.tsx`, `MakeOfferModal.tsx` y `OfferBubble.tsx` (Aceptar/Contraofertar/Rechazar + Pago Protegido negociado).
   - [x] Botones reales de chat conectados desde `ProductDetailPage.tsx`, `ReelsPage.tsx` y `OrdersPage.tsx` ("Chat de la orden").
+  - [x] Pulido multipantalla y ergonomía final: sidebar plegable (`244px` ↔ `72px`, persistido en `apex_sidebar_collapsed`), rail compacto de `68px` en Tablet (`md`) para `/chats`, bottom-nav flex en lista móvil y pantalla completa `fixed inset-0 h-[100dvh]` en hilo móvil, chips de filtro (`Todos`, `No leídos`, `Con orden`), patrón SVG sutil, píldoras de fecha centradas, aviso de seguridad desplazable, burbujas `#005C4B` / `#1A232B` con colas en primera ráfaga, imágenes acotadas con overlay de hora/checks y compositor cápsula.
 - **Criterio de Verificación:**
   - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneo de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`, `escrow` en UI) finalizan con 0 errores/hallazgos.
 
