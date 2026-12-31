@@ -75,6 +75,19 @@ export function getSupabaseClient(): SupabaseClient<Database> {
   return supabase;
 }
 
+export function getSupabaseRpcKeepaliveConfig(): {
+  rpcBaseUrl: string;
+  anonKey: string;
+} | null {
+  if (!supabaseConfigStatus.isConfigured || !parsedUrl) {
+    return null;
+  }
+  return {
+    rpcBaseUrl: `${parsedUrl.origin}/rest/v1/rpc`,
+    anonKey: rawAnonKey,
+  };
+}
+
 export interface SupabaseHealthResult {
   connected: boolean;
   statusCode: number | null;

@@ -26,6 +26,7 @@ import {
   calculateApexFeePreview,
   formatMinorCurrency,
 } from '../../../lib/money';
+import { trackEvent } from '../../../lib/telemetry';
 import { useConfirmSandboxPaymentMutation } from '../../checkout/queries';
 import {
   useCreateOfferCheckoutMutation,
@@ -68,6 +69,7 @@ interface OfferBubbleProps {
   messageId: string;
   currentUserId: string;
   buyerId: string;
+  productId?: string;
   productTitle: string;
   productDeliveryMode: DeliveryMode;
   payload: ChatOfferPayload;
@@ -78,6 +80,7 @@ export function OfferBubble({
   messageId,
   currentUserId,
   buyerId,
+  productId,
   productTitle,
   productDeliveryMode,
   payload,
@@ -144,6 +147,9 @@ export function OfferBubble({
         deliveryMode,
         messageId,
       });
+      if (productId) {
+        trackEvent({ productId, eventType: 'purchase' });
+      }
       setCreatedOrder(result);
     } catch (err: unknown) {
       setErrorMsg(
@@ -369,6 +375,7 @@ export function OfferBubble({
       <MakeOfferModal
         isOpen={counterOpen}
         mode="counter"
+        productId={productId}
         productTitle={productTitle}
         originalPriceMinor={originalMinor}
         currencyCode={currency}

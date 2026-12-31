@@ -656,6 +656,7 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
                               messageId={msg.id}
                               currentUserId={currentUserId}
                               buyerId={chat.buyer_id}
+                              productId={chat.product_id}
                               productTitle={product?.title ?? 'Artículo'}
                               productDeliveryMode={product?.delivery_mode ?? 'both'}
                               payload={offerPayload}
@@ -786,6 +787,7 @@ export function ChatThreadView({ chat, currentUserId }: ChatThreadViewProps) {
         <MakeOfferModal
           isOpen={offerModalOpen}
           mode="offer"
+          productId={product.id}
           productTitle={product.title}
           originalPriceMinor={product.price_minor}
           currencyCode={product.currency_code}

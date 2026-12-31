@@ -25,6 +25,8 @@ export type ProfileRow = {
   bio: string;
   city: string;
   verified_flags: VerifiedFlags;
+  rating_avg: number;
+  rating_count: number;
   created_at: string;
   updated_at: string;
 };
@@ -517,6 +519,127 @@ export type CreateOfferCheckoutResult = {
   total_buyer_minor: number;
 };
 
+export type ReviewerRole = 'buyer' | 'seller';
+
+export type TelemetryEventType =
+  | 'impression'
+  | 'dwell'
+  | 'detail_view'
+  | 'like'
+  | 'chat_start'
+  | 'offer'
+  | 'purchase'
+  | 'quick_skip';
+
+export type FeedReason = 'similar' | 'for_you' | 'new_explore' | 'trending';
+
+export type ReviewRow = {
+  id: string;
+  order_id: string;
+  reviewer_id: string;
+  reviewee_id: string;
+  reviewer_role: ReviewerRole;
+  rating: number;
+  comment: string;
+  created_at: string;
+};
+
+export type UserEventRow = {
+  id: number;
+  user_id: string | null;
+  session_id: string;
+  product_id: string;
+  category_id: number;
+  event_type: TelemetryEventType;
+  dwell_ms: number | null;
+  weight: number;
+  created_at: string;
+};
+
+export type UserCategoryAffinityRow = {
+  user_id: string;
+  category_id: number;
+  affinity_score: number;
+  interactions_count: number;
+  updated_at: string;
+};
+
+export type ItemCooccurrenceRow = {
+  product_a: string;
+  product_b: string;
+  cooccurrence_score: number;
+  updated_at: string;
+};
+
+export type CreateOrderReviewResult = {
+  review_id: string;
+  order_id: string;
+  reviewee_id: string;
+  rating: number;
+  rating_avg: number;
+  rating_count: number;
+};
+
+export type TelemetryEventInput = {
+  product_id: string;
+  event_type: TelemetryEventType;
+  dwell_ms?: number | null;
+};
+
+export type IngestUserEventsBatchResult = {
+  inserted: number;
+  views_bumped: number;
+};
+
+export type PersonalizedFeedRow = {
+  id: string;
+  slug: string;
+  title: string;
+  price_minor: number;
+  currency_code: string;
+  condition: ProductCondition;
+  city: string;
+  delivery_mode: DeliveryMode;
+  likes_count: number;
+  views_count: number;
+  created_at: string;
+  seller_id: string;
+  seller_username: string;
+  seller_avatar_url: string | null;
+  seller_rating_avg: number;
+  seller_rating_count: number;
+  category_slug: string;
+  category_name: string;
+  cover_thumb_url: string | null;
+  cover_full_url: string | null;
+  has_video: boolean;
+  feed_score: number;
+  feed_reason: FeedReason;
+};
+
+export type SimilarProductRow = {
+  id: string;
+  slug: string;
+  title: string;
+  price_minor: number;
+  currency_code: string;
+  condition: ProductCondition;
+  city: string;
+  delivery_mode: DeliveryMode;
+  likes_count: number;
+  views_count: number;
+  created_at: string;
+  seller_id: string;
+  seller_username: string;
+  seller_avatar_url: string | null;
+  category_slug: string;
+  category_name: string;
+  cover_thumb_url: string | null;
+  cover_full_url: string | null;
+  has_video: boolean;
+  match_score: number;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -530,6 +653,8 @@ export type Database = {
           bio?: string;
           city?: string;
           verified_flags?: VerifiedFlags;
+          rating_avg?: number;
+          rating_count?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -894,6 +1019,104 @@ export type Database = {
           },
         ];
       };
+      reviews: {
+        Row: ReviewRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'reviews_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: false;
+            referencedRelation: 'orders';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reviews_reviewer_id_fkey';
+            columns: ['reviewer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reviews_reviewee_id_fkey';
+            columns: ['reviewee_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      user_events: {
+        Row: UserEventRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'user_events_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'user_events_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'user_events_category_id_fkey';
+            columns: ['category_id'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      user_category_affinity: {
+        Row: UserCategoryAffinityRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'user_category_affinity_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'user_category_affinity_category_id_fkey';
+            columns: ['category_id'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      item_cooccurrence: {
+        Row: ItemCooccurrenceRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'item_cooccurrence_product_a_fkey';
+            columns: ['product_a'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'item_cooccurrence_product_b_fkey';
+            columns: ['product_b'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1024,6 +1247,37 @@ export type Database = {
           p_delivery_mode: OrderDeliveryMode;
         };
         Returns: CreateOfferCheckoutResult;
+      };
+      create_order_review_atomic: {
+        Args: {
+          p_order_id: string;
+          p_rating: number;
+          p_comment?: string;
+        };
+        Returns: CreateOrderReviewResult;
+      };
+      ingest_user_events_batch: {
+        Args: {
+          p_session_id: string;
+          p_events: TelemetryEventInput[];
+        };
+        Returns: IngestUserEventsBatchResult;
+      };
+      get_personalized_feed: {
+        Args: {
+          p_session_category_weights?: Record<string, number>;
+          p_category_slug?: string | null;
+          p_offset?: number;
+          p_limit?: number;
+        };
+        Returns: PersonalizedFeedRow[];
+      };
+      get_similar_products: {
+        Args: {
+          p_product_id: string;
+          p_limit?: number;
+        };
+        Returns: SimilarProductRow[];
       };
     };
     Enums: {

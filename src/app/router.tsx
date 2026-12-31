@@ -18,6 +18,7 @@ import { PrivacyPage } from '../features/legal/PrivacyPage';
 import { TermsPage } from '../features/legal/TermsPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
+import { PublicProfilePage } from '../features/profile/PublicProfilePage';
 import { EditProductPage } from '../features/publish/EditProductPage';
 import { PublishPage } from '../features/publish/PublishPage';
 import { ReelsPage } from '../features/reels/ReelsPage';
@@ -54,6 +55,10 @@ export const router = createBrowserRouter([
             <ProfilePage />
           </ProtectedRoute>
         ),
+      },
+      {
+        path: 'u/:username',
+        element: <PublicProfilePage />,
       },
       {
         path: 'explorar',
@@ -128,13 +133,13 @@ export const router = createBrowserRouter([
         element: (
           <AdminRoute>
             <UpcomingStagePage
-              title="Panel de administración"
+              title="Panel de administración y disputas"
               stageLabel="Etapa 7"
-              description="Centro operativo para moderación de catálogo, supervisión de órdenes y consulta de registros de auditoría inmutables."
+              description="Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable."
               highlights={[
                 'Acceso protegido tanto en UI (AdminRoute) como en servidor (private.is_admin()).',
-                'Registro inmutable de acciones en audit_logs.',
-                'Migración planificada: 0007_admin_moderation_audit.sql.',
+                'Resolución de disputas y controles antifraude con auditoría inmutable.',
+                'Migración planificada: 0007_admin_disputes_audit.sql.',
               ]}
               icon={ShieldCheck}
             />

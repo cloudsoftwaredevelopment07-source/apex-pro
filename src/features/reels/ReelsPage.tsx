@@ -21,6 +21,7 @@ import {
 import type { ReelFeedRow } from '../../lib/database.types';
 import { formatMinorCurrency } from '../../lib/money';
 import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
+import { flushTelemetry, trackEvent } from '../../lib/telemetry';
 import { GuestGateModal, useGuestGate } from '../../shared/components/GuestGateModal';
 import { useAuth } from '../auth/AuthProvider';
 import {
@@ -365,6 +366,13 @@ export function ReelsPage() {
   const [shareCopiedId, setShareCopiedId] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const impressedIdsRef = useRef<Set<string>>(new Set());
+  const activeSlideTrackRef = useRef<{
+    productId: string;
+    categorySlug: string;
+    enteredAt: number;
+    dwellReported: boolean;
+  } | null>(null);
 
   const reelsQuery = useReelsFeedInfiniteQuery(onlyVideos);
   const likesQuery = useProductLikesQuery(user?.id);
@@ -372,6 +380,7 @@ export function ReelsPage() {
 
   const slides = reelsQuery.data?.pages.flat() ?? [];
   const likedSet = likesQuery.data ?? new Set<string>();
+  const activeReel = slides[activeIndex];
 
   useEffect(() => {
     document.title = 'Reels • APEX Pro';
@@ -390,6 +399,70 @@ export function ReelsPage() {
       containerRef.current.scrollTop = 0;
     }
   }, [onlyVideos]);
+
+  // Track impression, dwell (>=3000ms), and quick_skip (<1000ms) per active slide
+  useEffect(() => {
+    if (!activeReel) return;
+
+    if (!impressedIdsRef.current.has(activeReel.id)) {
+      impressedIdsRef.current.add(activeReel.id);
+      trackEvent({
+        productId: activeReel.id,
+        eventType: 'impression',
+        categorySlug: activeReel.category_slug,
+      });
+    }
+
+    const enteredAt = performance.now();
+    const record = {
+      productId: activeReel.id,
+      categorySlug: activeReel.category_slug,
+      enteredAt,
+      dwellReported: false,
+    };
+    activeSlideTrackRef.current = record;
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'hidden') return;
+      const current = activeSlideTrackRef.current;
+      if (!current || current.dwellReported) return;
+      const elapsedMs = performance.now() - current.enteredAt;
+      if (elapsedMs >= 3000) {
+        current.dwellReported = true;
+        trackEvent({
+          productId: current.productId,
+          eventType: 'dwell',
+          categorySlug: current.categorySlug,
+          dwellMs: elapsedMs,
+        });
+        flushTelemetry('keepalive');
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (record.dwellReported) return;
+      const elapsedMs = performance.now() - record.enteredAt;
+      if (elapsedMs >= 3000) {
+        record.dwellReported = true;
+        trackEvent({
+          productId: record.productId,
+          eventType: 'dwell',
+          categorySlug: record.categorySlug,
+          dwellMs: elapsedMs,
+        });
+      } else if (elapsedMs > 0 && elapsedMs < 1000) {
+        trackEvent({
+          productId: record.productId,
+          eventType: 'quick_skip',
+          categorySlug: record.categorySlug,
+          dwellMs: elapsedMs,
+        });
+      }
+    };
+  }, [activeReel?.id, activeReel?.category_slug]);
 
   // Single IntersectionObserver (threshold: 0.65) tracking active slide
   useEffect(() => {
@@ -440,7 +513,12 @@ export function ReelsPage() {
       guestGate.openGate('like');
       return;
     }
-    toggleLikeMutation.mutate({ productId, isCurrentlyLiked });
+    const targetReel = slides.find((s) => s.id === productId);
+    toggleLikeMutation.mutate({
+      productId,
+      isCurrentlyLiked,
+      categorySlug: targetReel?.category_slug,
+    });
   }
 
   async function handleShare(reel: ReelFeedRow) {
@@ -481,6 +559,11 @@ export function ReelsPage() {
       const result = await getOrCreateChatMutation.mutateAsync({
         productId: reel.id,
       });
+      trackEvent({
+        productId: reel.id,
+        eventType: 'chat_start',
+        categorySlug: reel.category_slug,
+      });
       navigate(`/chats/${result.chat_id}`);
     } catch {
       navigate(`/p/${reel.slug}`);
@@ -511,8 +594,6 @@ export function ReelsPage() {
     });
     navigate('/checkout');
   }
-
-  const activeReel = slides[activeIndex];
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-black">

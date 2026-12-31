@@ -20,6 +20,7 @@ import {
   formatMinorCurrency,
 } from '../../lib/money';
 import { formatUsernameHandle } from '../../lib/sanitize';
+import { trackEvent } from '../../lib/telemetry';
 import { useCart } from './CartContext';
 import {
   useConfirmSandboxPaymentMutation,
@@ -63,6 +64,13 @@ export function CheckoutPage() {
 
     try {
       const result = await createCheckoutMutation.mutateAsync(payload);
+      const emittedProducts = new Set<string>();
+      for (const item of items) {
+        if (!emittedProducts.has(item.productId)) {
+          emittedProducts.add(item.productId);
+          trackEvent({ productId: item.productId, eventType: 'purchase' });
+        }
+      }
       setCreatedCheckout(result);
       clearCart();
     } catch (err: unknown) {

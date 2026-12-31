@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Star,
   Tag,
   Truck,
 } from 'lucide-react';
@@ -27,11 +28,14 @@ import {
   formatMinorCurrency,
 } from '../../lib/money';
 import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
+import { trackEvent } from '../../lib/telemetry';
 import { GuestGateModal, useGuestGate } from '../../shared/components/GuestGateModal';
 import { useAuth } from '../auth/AuthProvider';
 import { useGetOrCreateChatMutation } from '../chat/queries';
 import { useCart } from '../checkout/CartContext';
 import { CONDITION_LABELS, DELIVERY_LABELS, STATUS_LABELS } from '../publish/schemas';
+import { useSimilarProductsQuery } from '../recommendations/queries';
+import { ProductCard } from './ProductCard';
 import {
   useProductBySlugQuery,
   useProductLikesQuery,
@@ -54,14 +58,27 @@ export function ProductDetailPage() {
   const [shareToast, setShareToast] = useState<string | null>(null);
   const [cartToast, setCartToast] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const lastTrackedProductIdRef = useRef<string | null>(null);
 
   const product = productQuery.data;
+  const similarProductsQuery = useSimilarProductsQuery(product?.id, 6);
 
   useEffect(() => {
     setSelectedMediaIdx(0);
     setChatError(null);
     setCartToast(false);
   }, [slug]);
+
+  useEffect(() => {
+    if (!product?.id || product.status !== 'active') return;
+    if (lastTrackedProductIdRef.current === product.id) return;
+    lastTrackedProductIdRef.current = product.id;
+    trackEvent({
+      productId: product.id,
+      eventType: 'detail_view',
+      categorySlug: product.categories?.slug,
+    });
+  }, [product?.id, product?.status, product?.categories?.slug]);
 
   useEffect(() => {
     if (product?.title) {
@@ -162,6 +179,7 @@ export function ProductDetailPage() {
     toggleLikeMutation.mutate({
       productId: product!.id,
       isCurrentlyLiked: isLiked,
+      categorySlug: product!.categories?.slug,
     });
   }
 
@@ -239,6 +257,11 @@ export function ProductDetailPage() {
     try {
       const result = await getOrCreateChatMutation.mutateAsync({
         productId: product!.id,
+      });
+      trackEvent({
+        productId: product!.id,
+        eventType: 'chat_start',
+        categorySlug: product!.categories?.slug,
       });
       navigate(`/chats/${result.chat_id}`);
     } catch (err: unknown) {
@@ -622,13 +645,46 @@ export function ProductDetailPage() {
               )}
 
               <div className="min-w-0 flex-1">
-                <p className="truncate font-display text-sm font-bold text-text-primary">
-                  {seller?.full_name || sellerHandle || 'Vendedor APEX'}
-                </p>
+                {seller?.username ? (
+                  <Link
+                    to={`/u/${encodeURIComponent(seller.username)}`}
+                    className="block truncate font-display text-sm font-bold text-text-primary transition-colors hover:text-apex-400"
+                  >
+                    {seller.full_name || sellerHandle || 'Vendedor APEX'}
+                  </Link>
+                ) : (
+                  <p className="truncate font-display text-sm font-bold text-text-primary">
+                    {seller?.full_name || sellerHandle || 'Vendedor APEX'}
+                  </p>
+                )}
                 <p className="truncate text-xs text-text-secondary">
-                  {sellerHandle || '@usuario'}
+                  {seller?.username ? (
+                    <Link
+                      to={`/u/${encodeURIComponent(seller.username)}`}
+                      className="hover:text-apex-400 hover:underline"
+                    >
+                      {sellerHandle || '@usuario'}
+                    </Link>
+                  ) : (
+                    sellerHandle || '@usuario'
+                  )}
                   {seller?.city ? ` · ${seller.city}` : ''}
                 </p>
+                {Number(seller?.rating_count ?? 0) > 0 && (
+                  <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
+                    <Star
+                      className="h-3.5 w-3.5 fill-amber-400 text-amber-400"
+                      aria-hidden="true"
+                    />
+                    <span className="tabular-nums">
+                      {Number(seller?.rating_avg ?? 0).toFixed(1)}
+                    </span>
+                    <span className="font-normal text-text-muted">
+                      ({seller?.rating_count}{' '}
+                      {seller?.rating_count === 1 ? 'reseña' : 'reseñas'})
+                    </span>
+                  </p>
+                )}
               </div>
             </div>
 
@@ -654,9 +710,56 @@ export function ProductDetailPage() {
                 )}
               </div>
             )}
+
+            {seller?.username && (
+              <Link
+                to={`/u/${encodeURIComponent(seller.username)}`}
+                className="mt-4 inline-flex h-9 w-full items-center justify-center rounded-xl border border-border-subtle bg-surface-base text-xs font-semibold text-text-secondary transition-colors hover:border-apex-500/40 hover:text-apex-400"
+              >
+                Ver perfil y reseñas
+              </Link>
+            )}
           </div>
         </aside>
       </div>
+
+      {/* Similar Products Section */}
+      {(similarProductsQuery.data?.length ?? 0) > 0 && (
+        <section
+          aria-labelledby="similar-products-heading"
+          className="space-y-4 border-t border-border-subtle pt-6"
+        >
+          <h2
+            id="similar-products-heading"
+            className="font-display text-lg font-bold text-text-primary sm:text-xl"
+          >
+            También te puede interesar
+          </h2>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+            {(similarProductsQuery.data ?? []).map((item) => {
+              const itemLiked = likesQuery.data?.has(item.id) ?? false;
+              return (
+                <ProductCard
+                  key={item.id}
+                  product={item}
+                  isLiked={itemLiked}
+                  onToggleLike={(prodId, currentlyLiked, catSlug) => {
+                    if (!user) {
+                      guestGate.openGate('like');
+                      return;
+                    }
+                    toggleLikeMutation.mutate({
+                      productId: prodId,
+                      isCurrentlyLiked: currentlyLiked,
+                      categorySlug: catSlug,
+                    });
+                  }}
+                />
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <GuestGateModal action={guestGate.action} onClose={guestGate.closeGate} />
     </div>

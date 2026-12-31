@@ -12,6 +12,7 @@ import {
   QrCode,
   ShieldCheck,
   ShoppingBag,
+  Star,
   Store,
   Truck,
   XCircle,
@@ -21,6 +22,8 @@ import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
 import { useAuth } from '../auth/AuthProvider';
 import { useGetOrCreateChatMutation } from '../chat/queries';
 import { useConfirmSandboxPaymentMutation } from '../checkout/queries';
+import { useMyAuthoredReviewsQuery } from '../reviews/queries';
+import { ReviewOrderModal } from '../reviews/ReviewOrderModal';
 import { LedgerAuditModal } from './components/LedgerAuditModal';
 import { PickupPinVerifier } from './components/PickupPinVerifier';
 import { PickupQrPanel } from './components/PickupQrPanel';
@@ -53,10 +56,17 @@ export function OrdersPage() {
     id: string;
     orderNumber: string;
   } | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<{
+    orderId: string;
+    orderNumber: string;
+    counterpartyUsername: string;
+    counterpartyRoleLabel: string;
+  } | null>(null);
 
   const purchasesQuery = useMyPurchasesQuery(user?.id);
   const salesQuery = useMySalesQuery(user?.id);
   const ledgerQuery = useSellerLedgerSummaryQuery(user?.id);
+  const authoredReviewsQuery = useMyAuthoredReviewsQuery(user?.id);
 
   const confirmPaymentMutation = useConfirmSandboxPaymentMutation();
   const cancelOrderMutation = useCancelPendingOrderMutation();
@@ -374,7 +384,16 @@ export function OrdersPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
                     <span>
                       {tab === 'purchases' ? 'Vendedor:' : 'Comprador:'}{' '}
-                      <strong className="text-text-primary">{counterpartyHandle}</strong>
+                      {counterparty?.username ? (
+                        <Link
+                          to={`/u/${encodeURIComponent(counterparty.username)}`}
+                          className="font-semibold text-text-primary hover:text-apex-400 hover:underline"
+                        >
+                          {counterpartyHandle}
+                        </Link>
+                      ) : (
+                        <strong className="text-text-primary">{counterpartyHandle}</strong>
+                      )}
                       {counterparty?.city ? ` · ${counterparty.city}` : ''}
                     </span>
                     <span>
@@ -585,6 +604,56 @@ export function OrdersPage() {
                         role={tab === 'purchases' ? 'buyer' : 'seller'}
                       />
                     )}
+
+                  {/* Verified Post-Order Review CTA / Badge */}
+                  {order.status === 'released' && (() => {
+                    const existingReview = authoredReviewsQuery.data?.get(order.id);
+                    if (existingReview) {
+                      return (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
+                            <Star
+                              className="h-3.5 w-3.5 fill-amber-400 text-amber-400"
+                              aria-hidden="true"
+                            />
+                            Calificada (★ {existingReview.rating})
+                          </span>
+                          {counterparty?.username && (
+                            <Link
+                              to={`/u/${encodeURIComponent(counterparty.username)}`}
+                              className="text-[11px] font-medium text-amber-200 hover:underline"
+                            >
+                              Ver reputación de {counterpartyHandle}
+                            </Link>
+                          )}
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-apex-500/30 bg-apex-500/5 px-4 py-3 text-xs">
+                        <span className="text-text-secondary">
+                          Esta orden fue completada. Comparte tu experiencia con{' '}
+                          <strong className="text-text-primary">{counterpartyHandle}</strong>.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReviewTarget({
+                              orderId: order.id,
+                              orderNumber: order.order_number,
+                              counterpartyUsername: counterparty?.username ?? 'usuario',
+                              counterpartyRoleLabel:
+                                tab === 'purchases' ? 'vendedor' : 'comprador',
+                            })
+                          }
+                          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-apex-500 px-3.5 text-xs font-semibold text-surface-base transition-colors hover:bg-apex-600"
+                        >
+                          <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                          Calificar experiencia
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               </article>
             );
@@ -597,6 +666,24 @@ export function OrdersPage() {
         orderNumber={auditTarget?.orderNumber ?? ''}
         onClose={() => setAuditTarget(null)}
       />
+
+      {reviewTarget && (
+        <ReviewOrderModal
+          isOpen={true}
+          currentUserId={user?.id}
+          orderId={reviewTarget.orderId}
+          orderNumber={reviewTarget.orderNumber}
+          counterpartyUsername={reviewTarget.counterpartyUsername}
+          counterpartyRoleLabel={reviewTarget.counterpartyRoleLabel}
+          onSuccess={(rating) => {
+            setFeedback({
+              type: 'ok',
+              text: `Reseña verificada registrada (★ ${rating}) para la orden ${reviewTarget.orderNumber}.`,
+            });
+          }}
+          onClose={() => setReviewTarget(null)}
+        />
+      )}
     </div>
   );
 }

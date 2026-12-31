@@ -14,9 +14,9 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 | **3** | RLS Anon, Búsqueda ES, Ficha, Likes, Guest Gate y Reels 60 FPS | ✅ Completada | `0003_search_likes_discovery.sql` |
 | **4** | Carrito Multi-Vendedor, Pago Protegido, Libro Mayor y QR/PIN | ✅ Completada | `0004_orders_ledger_qr.sql` + `0004b_qr_pin_rate_limit.sql` |
 | **5** | Chat Privado estilo WhatsApp, Realtime y Ofertas | ✅ Completada | `0005_chat_private_realtime.sql` |
-| **6** | Disputas, Reseñas y Pasarela Bancaria (Webhooks HMAC) | ⏳ Pendiente | `0006_disputes_reviews_payments.sql` |
-| **7** | Panel Administrativo, Moderación y Auditoría | ⏳ Pendiente | `0007_admin_moderation_audit.sql` |
-| **8** | Endurecimiento Final, QA y Producción Comercial | ⏳ Pendiente | `0008_hardening_rls_audit.sql` |
+| **6** | Telemetría por Lotes, Recomendaciones Híbridas (`pg_cron`) y Reseñas Verificadas | ✅ Completada | `0006_recs_telemetry_reviews.sql` |
+| **7** | Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable | ⏳ Pendiente | `0007_admin_disputes_audit.sql` |
+| **8** | Webhooks Bancarios HMAC, Code-Splitting, Auditoría RLS, Edge SEO, PWA + Web Push, Backups R2 y Producción Cloudflare Pages | ⏳ Pendiente | `0008_hardening_pwa_production.sql` |
 
 ---
 
@@ -142,38 +142,44 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 
 ---
 
-## Etapa 6 — Disputas, Reseñas y Pasarela Bancaria (Webhooks HMAC) ⏳
+## Etapa 6 — Telemetría por Lotes, Recomendaciones Híbridas (`pg_cron`) y Reseñas Verificadas ✅
+
+- **Migración SQL (`supabase/migrations/0006_recs_telemetry_reviews.sql`):**
+  - [x] Copia literal 1:1 del SQL aplicado en Supabase: columnas `rating_avg` y `rating_count` en `public.profiles` (`GRANT SELECT`), tablas `public.reviews`, `public.user_events`, `public.user_category_affinity`, `public.item_cooccurrence` con `ENABLE` + `FORCE ROW LEVEL SECURITY` y políticas separadas por rol.
+  - [x] RPCs `public.create_order_review_atomic`, `public.ingest_user_events_batch`, `public.get_personalized_feed`, `public.get_similar_products` y job nocturno `pg_cron` `apex_nightly_recs_compaction` (`private.compact_telemetry_and_affinities()`).
+  - [x] `src/lib/database.types.ts` actualizado en paridad 1:1 estricta con todas las tablas, columnas y RPCs de la Etapa 6.
+- **Telemetría por Lotes (`src/lib/telemetry.ts`):**
+  - [x] Cola en memoria con envío cada 12 s o 12 eventos (`ingest_user_events_batch`), `session_id` y `apex_guest_cat_weights` en `sessionStorage`, y vaciado síncrono con `fetch(..., { keepalive: true })` únicamente en `visibilitychange` (`hidden`) y `pagehide` (preservando `bfcache`).
+  - [x] Eventos conectados en `ProductDetailPage.tsx` (`detail_view`, `chat_start`), `ReelsPage.tsx` (`impression`, `dwell` ≥ 3 s, `quick_skip` < 1 s, `chat_start`), `catalog/queries.ts` (`like`), `MakeOfferModal.tsx` (`offer`), `OfferBubble.tsx` y `CheckoutPage.tsx` (`purchase`).
+- **Recomendaciones Híbridas y Reseñas Verificadas:**
+  - [x] `src/features/recommendations/queries.ts`, pestañas **`Para ti`** (default) y **`Más recientes`** en `HomePage.tsx`, badges de motivo (`Para ti`, `Similar`, `Nuevo`) y calificación del vendedor en `ProductCard.tsx`, y sección **"También te puede interesar"** en `ProductDetailPage.tsx`.
+  - [x] `src/features/reviews/` (`queries.ts` con desambiguación `reviewer:profiles!reviews_reviewer_id_fkey` / `reviewee:profiles!reviews_reviewee_id_fkey`, `ReviewOrderModal.tsx`, `ReviewsList.tsx`), integración en `OrdersPage.tsx` para órdenes `released`, resumen en `/perfil` y ruta pública `/u/:username` (`PublicProfilePage.tsx`).
+- **Criterio de Verificación:**
+  - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneos de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`, `escrow` en UI, embeds ambiguos `profiles(` y `pg_catalog.coalesce|greatest|least|nullif` en `0006`) finalizan con 0 errores/hallazgos.
+
+---
+
+## Etapa 7 — Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable ⏳
 
 - **Frontend:**
+  - [ ] `src/features/admin/`: ruta `/admin` protegida por rol `admin`, métricas live, moderación de catálogo, sala de disputas (SLA 48 h), alertas antifraude y consulta de auditoría inmutable.
   - [ ] Flujo de apertura y seguimiento de disputas dentro de `/pedidos` para compras con envío en ventana de 48 h.
-  - [ ] Reseñas y calificaciones verificadas post-compra entre comprador y vendedor.
-- **Migración SQL (`supabase/migrations/0006_disputes_reviews_payments.sql`):**
-  - [ ] Tablas `public.disputes`, `public.reviews` y registro idempotente de eventos de pasarela bancaria (`payment_webhook_events`).
-  - [ ] Edge Function verificando firma HMAC de la pasarela bancaria antes de confirmar pagos reales en el libro mayor.
+- **Migración SQL (`supabase/migrations/0007_admin_disputes_audit.sql`):**
+  - [ ] Tablas `public.disputes`, `public.audit_logs` y controles antifraude.
+  - [ ] RPCs `SECURITY DEFINER` verificando `private.is_admin()` para resolución de disputas, reversiones contables inmutables, moderación y asignación de roles.
 - **Criterio de Verificación:**
-  - [ ] Reembolsos y resoluciones registrados mediante asientos de reversión inmutables en el libro mayor de doble entrada.
+  - [ ] Usuarios sin rol `admin` bloqueados tanto en UI como en PostgreSQL; toda acción administrativa y resolución de disputa queda registrada de forma inmutable.
 
 ---
 
-## Etapa 7 — Panel Administrativo, Moderación y Auditoría ⏳
-
-- **Frontend:**
-  - [ ] `src/features/admin/`: ruta `/admin` protegida por rol `admin`, métricas operativas, moderación de productos, supervisión de órdenes/escrow y consulta de auditoría.
-- **Migración SQL (`supabase/migrations/0007_admin_moderation_audit.sql`):**
-  - [ ] Tabla inmutable `public.audit_logs`.
-  - [ ] RPCs `SECURITY DEFINER` verificando `private.is_admin()` para métricas, moderación y asignación de roles.
-- **Criterio de Verificación:**
-  - [ ] Usuarios sin rol `admin` son bloqueados tanto en UI como en PostgreSQL; toda acción administrativa genera registro inmutable en `audit_logs`.
-
----
-
-## Etapa 8 — Endurecimiento Final, QA y Producción Comercial ⏳
+## Etapa 8 — Webhooks Bancarios HMAC, Code-Splitting, Auditoría RLS, Edge SEO, PWA + Web Push, Backups R2 y Producción Cloudflare Pages ⏳
 
 - **Frontend e Infraestructura:**
+  - [ ] Webhooks bancarios HMAC en Edge Functions (`payment_webhook_events` idempotente).
   - [ ] Code-splitting de rutas con `React.lazy` y optimización de bundles.
+  - [ ] Edge SEO para vistas compartidas (WhatsApp / Open Graph), PWA + Web Push y estrategia de backups R2.
   - [ ] Verificación integral de CSP y cabeceras en Cloudflare Pages (`public/_headers`) y previews en Vercel (`vercel.json`).
-  - [ ] Integración de webhooks firmados para pasarela de pagos real en Edge Functions.
-- **Migración SQL (`supabase/migrations/0008_hardening_rls_audit.sql`):**
-  - [ ] Auditoría completa de `FORCE ROW LEVEL SECURITY`, índices de rendimiento y Supabase Security/Performance Advisors.
+- **Migración SQL (`supabase/migrations/0008_hardening_pwa_production.sql`):**
+  - [ ] Auditoría completa de `FORCE ROW LEVEL SECURITY`, índices de rendimiento, suscripciones push y Supabase Security/Performance Advisors.
 - **Criterio de Verificación:**
   - [ ] 0 hallazgos críticos de seguridad en Advisors, `npx tsc --noEmit` + `npm run build` limpios y validación E2E en producción comercial en Cloudflare Pages.

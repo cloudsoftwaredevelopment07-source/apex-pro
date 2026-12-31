@@ -76,26 +76,26 @@ const ROADMAP_STAGES: readonly RoadmapStage[] = [
   },
   {
     stage: 6,
-    title: 'Disputas, Reseñas y Pasarela Bancaria',
+    title: 'Telemetría por Lotes, Recomendaciones Híbridas y Reseñas',
     summary:
-      'Resolución de disputas, reputación verificada y conexión bancaria en producción vía webhooks HMAC.',
-    migration: '0006_disputes_reviews_payments.sql',
-    completed: false,
+      'Cola keepalive (visibilitychange + pagehide), compactación nocturna pg_cron, feed personalizado, productos similares y reseñas verificadas post-orden.',
+    migration: '0006_recs_telemetry_reviews.sql',
+    completed: true,
   },
   {
     stage: 7,
-    title: 'Panel Administrativo y Auditoría',
+    title: 'Panel Administrativo Live, Disputas y Antifraude',
     summary:
-      'Métricas globales, moderación de catálogo, supervisión de órdenes y bitácora inmutable audit_logs.',
-    migration: '0007_admin_moderation_audit.sql',
+      'Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable.',
+    migration: '0007_admin_disputes_audit.sql',
     completed: false,
   },
   {
     stage: 8,
-    title: 'Endurecimiento Final y Producción Comercial',
+    title: 'HMAC Bancario, PWA, Edge SEO y Producción Cloudflare',
     summary:
-      'Code-splitting, auditoría integral RLS/Advisors, CSP verificada y lanzamiento en Cloudflare Pages.',
-    migration: '0008_hardening_rls_audit.sql',
+      'Webhooks Bancarios HMAC, Code-Splitting, Auditoría RLS, Edge SEO WhatsApp, PWA + Web Push, Backups R2 y Producción en Cloudflare Pages.',
+    migration: '0008_hardening_pwa_production.sql',
     completed: false,
   },
 ];

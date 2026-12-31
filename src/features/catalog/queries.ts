@@ -8,14 +8,17 @@ import {
 import type {
   CategoryRow,
   DeliveryMode,
+  PersonalizedFeedRow,
   ProductCondition,
   ProductMediaRow,
   ProductRow,
   ReelFeedRow,
   SearchProductRow,
+  SimilarProductRow,
   VerifiedFlags,
 } from '../../lib/database.types';
 import { getSupabaseClient, supabaseConfigStatus } from '../../lib/supabase';
+import { trackEvent } from '../../lib/telemetry';
 
 export const SEARCH_PAGE_SIZE = 24;
 
@@ -29,6 +32,7 @@ export interface SearchFilters {
   minPriceMinor?: number | null;
   maxPriceMinor?: number | null;
   sort?: SearchSort;
+  enabled?: boolean;
 }
 
 type SearchCursorParam =
@@ -40,6 +44,7 @@ export function useSearchProductsInfiniteQuery(filters: SearchFilters) {
   const trimmedQuery = filters.query?.trim() ?? '';
   const sort: SearchSort = filters.sort ?? 'recent';
   const useCursorMode = sort === 'recent' && trimmedQuery.length === 0;
+  const isEnabled = filters.enabled ?? true;
 
   return useInfiniteQuery<
     SearchProductRow[],
@@ -61,7 +66,7 @@ export function useSearchProductsInfiniteQuery(filters: SearchFilters) {
       },
     ],
     initialPageParam: null,
-    enabled: supabaseConfigStatus.isConfigured,
+    enabled: isEnabled && supabaseConfigStatus.isConfigured,
     staleTime: 30_000,
     queryFn: async ({ pageParam }) => {
       const client = getSupabaseClient();
@@ -108,6 +113,8 @@ export interface ProductDetailRecord extends ProductRow {
     avatar_url: string | null;
     city: string;
     verified_flags: VerifiedFlags;
+    rating_avg: number;
+    rating_count: number;
     created_at: string;
   } | null;
   product_media: ProductMediaRow[];
@@ -119,7 +126,7 @@ const PRODUCT_DETAIL_SELECT = `
   status, views_count, likes_count, title_normalized, search_vector,
   created_at, updated_at,
   categories ( id, slug, name, icon ),
-  profiles!products_seller_id_fkey ( id, username, full_name, avatar_url, city, verified_flags, created_at ),
+  profiles!products_seller_id_fkey ( id, username, full_name, avatar_url, city, verified_flags, rating_avg, rating_count, created_at ),
   product_media ( id, product_id, media_type, full_url, thumb_url, poster_url, storage_key, size_bytes, duration_sec, sort_order, created_at )
 `;
 
@@ -177,11 +184,14 @@ export function useProductLikesQuery(userId: string | undefined) {
 interface ToggleLikeInput {
   productId: string;
   isCurrentlyLiked: boolean;
+  categorySlug?: string | null;
 }
 
 interface ToggleLikeContext {
   previousLikes?: Set<string>;
   previousSearches: [readonly unknown[], InfiniteData<SearchProductRow[]> | undefined][];
+  previousPersonalized: [readonly unknown[], InfiniteData<PersonalizedFeedRow[]> | undefined][];
+  previousSimilar: [readonly unknown[], SimilarProductRow[] | undefined][];
   previousReels: [readonly unknown[], InfiniteData<ReelFeedRow[]> | undefined][];
   previousDetails: [readonly unknown[], ProductDetailRecord | null | undefined][];
 }
@@ -219,6 +229,8 @@ export function useToggleLikeMutation(userId: string | undefined) {
       await Promise.all([
         queryClient.cancelQueries({ queryKey: ['product-likes', userId] }),
         queryClient.cancelQueries({ queryKey: ['search-products'] }),
+        queryClient.cancelQueries({ queryKey: ['personalized-feed'] }),
+        queryClient.cancelQueries({ queryKey: ['similar-products'] }),
         queryClient.cancelQueries({ queryKey: ['reels-feed'] }),
         queryClient.cancelQueries({ queryKey: ['product-detail'] }),
       ]);
@@ -230,6 +242,12 @@ export function useToggleLikeMutation(userId: string | undefined) {
       const previousSearches = queryClient.getQueriesData<
         InfiniteData<SearchProductRow[]>
       >({ queryKey: ['search-products'] });
+      const previousPersonalized = queryClient.getQueriesData<
+        InfiniteData<PersonalizedFeedRow[]>
+      >({ queryKey: ['personalized-feed'] });
+      const previousSimilar = queryClient.getQueriesData<SimilarProductRow[]>({
+        queryKey: ['similar-products'],
+      });
       const previousReels = queryClient.getQueriesData<InfiniteData<ReelFeedRow[]>>({
         queryKey: ['reels-feed'],
       });
@@ -263,6 +281,37 @@ export function useToggleLikeMutation(userId: string | undefined) {
         },
       );
 
+      // Optimistic counter update on cached personalized feed
+      queryClient.setQueriesData<InfiniteData<PersonalizedFeedRow[]>>(
+        { queryKey: ['personalized-feed'] },
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            pages: old.pages.map((page) =>
+              page.map((item) =>
+                item.id === productId
+                  ? { ...item, likes_count: Math.max(0, item.likes_count + delta) }
+                  : item,
+              ),
+            ),
+          };
+        },
+      );
+
+      // Optimistic counter update on cached similar products
+      queryClient.setQueriesData<SimilarProductRow[]>(
+        { queryKey: ['similar-products'] },
+        (old) => {
+          if (!old) return old;
+          return old.map((item) =>
+            item.id === productId
+              ? { ...item, likes_count: Math.max(0, item.likes_count + delta) }
+              : item,
+          );
+        },
+      );
+
       // Optimistic counter update on cached reels feed
       queryClient.setQueriesData<InfiniteData<ReelFeedRow[]>>(
         { queryKey: ['reels-feed'] },
@@ -290,7 +339,23 @@ export function useToggleLikeMutation(userId: string | undefined) {
         },
       );
 
-      return { previousLikes, previousSearches, previousReels, previousDetails };
+      return {
+        previousLikes,
+        previousSearches,
+        previousPersonalized,
+        previousSimilar,
+        previousReels,
+        previousDetails,
+      };
+    },
+    onSuccess: (_data, vars) => {
+      if (!vars.isCurrentlyLiked) {
+        trackEvent({
+          productId: vars.productId,
+          eventType: 'like',
+          categorySlug: vars.categorySlug,
+        });
+      }
     },
     onError: (_err, _vars, ctx) => {
       if (!ctx) return;
@@ -298,6 +363,12 @@ export function useToggleLikeMutation(userId: string | undefined) {
         queryClient.setQueryData(['product-likes', userId], ctx.previousLikes);
       }
       for (const [key, data] of ctx.previousSearches) {
+        queryClient.setQueryData(key, data);
+      }
+      for (const [key, data] of ctx.previousPersonalized) {
+        queryClient.setQueryData(key, data);
+      }
+      for (const [key, data] of ctx.previousSimilar) {
         queryClient.setQueryData(key, data);
       }
       for (const [key, data] of ctx.previousReels) {

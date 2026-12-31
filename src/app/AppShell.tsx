@@ -103,9 +103,11 @@ export function AppShell() {
     ? 'Editar publicación'
     : location.pathname.startsWith('/p/')
       ? 'Detalle del producto'
-      : isChatsRoute
-        ? 'Chat privado'
-        : (ROUTE_TITLES[location.pathname] ?? 'APEX Pro');
+      : location.pathname.startsWith('/u/')
+        ? 'Perfil público'
+        : isChatsRoute
+          ? 'Chat privado'
+          : (ROUTE_TITLES[location.pathname] ?? 'APEX Pro');
 
   const avatarSrc = isSafeUrl(profile?.avatar_url) ? profile?.avatar_url : null;
   const displayName =

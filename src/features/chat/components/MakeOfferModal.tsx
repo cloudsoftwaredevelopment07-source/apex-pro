@@ -5,10 +5,12 @@ import {
   formatMinorCurrency,
   parseDollarsToMinor,
 } from '../../../lib/money';
+import { trackEvent } from '../../../lib/telemetry';
 
 interface MakeOfferModalProps {
   isOpen: boolean;
   mode: 'offer' | 'counter';
+  productId?: string;
   productTitle: string;
   originalPriceMinor: number;
   currencyCode: string;
@@ -20,6 +22,7 @@ interface MakeOfferModalProps {
 export function MakeOfferModal({
   isOpen,
   mode,
+  productId,
   productTitle,
   originalPriceMinor,
   currencyCode,
@@ -84,6 +87,9 @@ export function MakeOfferModal({
 
     try {
       await onSubmit(parsedMinor);
+      if (productId) {
+        trackEvent({ productId, eventType: 'offer' });
+      }
       onClose();
     } catch (err: unknown) {
       setErrorMsg(

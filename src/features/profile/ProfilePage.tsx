@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AtSign,
   BadgeCheck,
   Calendar,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   LogOut,
   Mail,
@@ -13,11 +14,14 @@ import {
   Phone,
   Save,
   Shield,
+  Star,
   User as UserIcon,
 } from 'lucide-react';
 import type { VerifiedFlags } from '../../lib/database.types';
 import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
 import { useAuth } from '../auth/AuthProvider';
+import { useUserReceivedReviewsQuery } from '../reviews/queries';
+import { ReviewsList } from '../reviews/ReviewsList';
 import { getRoleBadgeInfo, useUpdateProfileMutation } from './queries';
 import { profileUpdateSchema } from './schemas';
 import { MyProductsSection } from './MyProductsSection';
@@ -38,6 +42,7 @@ export function ProfilePage() {
   const { user, profile, role, isLoading, signOut } = useAuth();
   const navigate = useNavigate();
   const updateMutation = useUpdateProfileMutation(user?.id);
+  const receivedReviewsQuery = useUserReceivedReviewsQuery(profile?.id);
 
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
@@ -162,6 +167,9 @@ export function ProfilePage() {
     );
   }
 
+  const ratingCount = Number(profile.rating_count ?? 0);
+  const ratingAvg = Number(profile.rating_avg ?? 0);
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -175,15 +183,25 @@ export function ProfilePage() {
           </p>
         </div>
 
-        <button
-          id="profile-signout-btn"
-          type="button"
-          onClick={() => void handleSignOut()}
-          className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-border-strong bg-surface-muted px-4 text-xs font-semibold text-text-primary transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-200 sm:self-auto"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          Cerrar sesión
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            to={`/u/${encodeURIComponent(profile.username)}`}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-apex-500/40 bg-apex-500/10 px-3.5 text-xs font-semibold text-apex-400 transition-colors hover:bg-apex-500/20"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            Ver perfil público
+          </Link>
+
+          <button
+            id="profile-signout-btn"
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-muted px-4 text-xs font-semibold text-text-primary transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-200"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Cerrar sesión
+          </button>
+        </div>
       </div>
 
       {/* Identity Card */}
@@ -209,6 +227,19 @@ export function ProfilePage() {
               </h2>
               <p className="mt-0.5 text-sm text-text-secondary">
                 {handleLabel || 'Aún no has elegido un @usuario'}
+              </p>
+              <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                {ratingCount > 0 ? (
+                  <>
+                    <span className="tabular-nums">{ratingAvg.toFixed(1)}</span>
+                    <span className="font-normal text-text-muted">
+                      ({ratingCount} {ratingCount === 1 ? 'reseña verificada' : 'reseñas verificadas'})
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-normal text-text-muted">Sin calificaciones aún</span>
+                )}
               </p>
             </div>
           </div>
@@ -433,6 +464,44 @@ export function ProfilePage() {
       </section>
 
       <MyProductsSection userId={profile.id} />
+
+      {/* Verified Reviews Received */}
+      <section
+        aria-labelledby="profile-reviews-heading"
+        className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              id="profile-reviews-heading"
+              className="font-display text-lg font-semibold text-text-primary"
+            >
+              Reseñas verificadas recibidas ({receivedReviewsQuery.data?.length ?? 0})
+            </h2>
+            <p className="mt-0.5 text-xs text-text-secondary">
+              Calificaciones públicas emitidas únicamente tras órdenes completadas y liberadas.
+            </p>
+          </div>
+          {ratingCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300">
+              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+              {ratingAvg.toFixed(1)} / 5
+            </span>
+          )}
+        </div>
+
+        <ReviewsList
+          reviews={receivedReviewsQuery.data ?? []}
+          isLoading={receivedReviewsQuery.isLoading}
+          isError={receivedReviewsQuery.isError}
+          errorMessage={
+            receivedReviewsQuery.error instanceof Error
+              ? receivedReviewsQuery.error.message
+              : undefined
+          }
+          emptyMessage="Aún no has recibido reseñas verificadas de compras o ventas finalizadas."
+        />
+      </section>
     </div>
   );
 }
