@@ -27,6 +27,7 @@ export type ProfileRow = {
   verified_flags: VerifiedFlags;
   rating_avg: number;
   rating_count: number;
+  is_suspended: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -640,6 +641,163 @@ export type SimilarProductRow = {
   match_score: number;
 };
 
+export type DisputeReason =
+  | 'not_received'
+  | 'damaged'
+  | 'not_as_described'
+  | 'wrong_item'
+  | 'other';
+
+export type DisputeStatus = 'open' | 'under_review' | 'resolved';
+
+export type DisputeResolution =
+  | 'release_to_seller'
+  | 'refund_buyer'
+  | 'partial_refund';
+
+export type AdminAuditTargetType =
+  | 'dispute'
+  | 'order'
+  | 'product'
+  | 'user'
+  | 'system';
+
+export type DisputeRow = {
+  id: string;
+  order_id: string;
+  opened_by: string;
+  buyer_id: string;
+  seller_id: string;
+  reason: DisputeReason;
+  description: string;
+  status: DisputeStatus;
+  resolution: DisputeResolution | null;
+  refund_minor: number | null;
+  resolution_notes: string;
+  resolved_by: string | null;
+  sla_due_at: string;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DisputeEvidenceRow = {
+  id: string;
+  dispute_id: string;
+  submitted_by: string;
+  note: string;
+  storage_path: string | null;
+  created_at: string;
+};
+
+export type AdminAuditLogRow = {
+  id: number;
+  admin_id: string;
+  action: string;
+  target_type: AdminAuditTargetType;
+  target_id: string;
+  reason: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+};
+
+export type PlatformLiveStatsRow = {
+  id: number;
+  total_users: number;
+  active_products: number;
+  open_disputes: number;
+  gmv_minor: number;
+  protected_holding_minor: number;
+  fee_revenue_minor: number;
+  flagged_messages_7d: number;
+  updated_at: string;
+};
+
+export type OpenOrderDisputeResult = {
+  dispute_id: string;
+  order_id: string;
+  status: 'open';
+  sla_due_at: string;
+};
+
+export type AddDisputeEvidenceResult = {
+  evidence_id: string;
+  dispute_id: string;
+};
+
+export type AdminResolveDisputeResult = {
+  dispute_id: string;
+  order_id: string;
+  resolution: DisputeResolution;
+  refund_minor: number;
+  journal_entry_id: string;
+};
+
+export type AdminModerateProductResult = {
+  product_id: string;
+  previous_status: ProductStatus;
+  status: 'active' | 'archived' | 'removed';
+};
+
+export type AdminUpdateUserGovernanceResult = {
+  user_id: string;
+  role: AppRole;
+  verified_flags: VerifiedFlags;
+  is_suspended: boolean;
+};
+
+export type AdminDashboardMetrics = {
+  total_users: number;
+  active_products: number;
+  total_orders: number;
+  paid_held_orders: number;
+  disputed_orders: number;
+  released_orders: number;
+  open_disputes: number;
+  overdue_disputes: number;
+  gmv_minor: number;
+  protected_holding_minor: number;
+  fee_revenue_minor: number;
+  flagged_messages_7d: number;
+  pin_locked_orders: number;
+};
+
+export type AdminFlaggedMessageAlert = {
+  id: string;
+  chat_id: string;
+  body: string;
+  created_at: string;
+  sender_username: string;
+};
+
+export type AdminPinLockoutAlert = {
+  order_id: string;
+  order_number: string;
+  pickup_pin_attempts: number;
+  pickup_pin_locked_until: string | null;
+  seller_username: string;
+  buyer_username: string;
+};
+
+export type AdminCollusionPairAlert = {
+  buyer_id: string;
+  seller_id: string;
+  buyer_username: string;
+  seller_username: string;
+  orders_7d: number;
+  total_minor_7d: number;
+};
+
+export type AdminDashboardSnapshot = {
+  metrics: AdminDashboardMetrics;
+  alerts: {
+    flagged_messages: AdminFlaggedMessageAlert[];
+    pin_lockouts: AdminPinLockoutAlert[];
+    collusion_pairs: AdminCollusionPairAlert[];
+  };
+  generated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -655,6 +813,7 @@ export type Database = {
           verified_flags?: VerifiedFlags;
           rating_avg?: number;
           rating_count?: number;
+          is_suspended?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -1117,6 +1276,89 @@ export type Database = {
           },
         ];
       };
+      disputes: {
+        Row: DisputeRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'disputes_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: true;
+            referencedRelation: 'orders';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'disputes_opened_by_fkey';
+            columns: ['opened_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'disputes_buyer_id_fkey';
+            columns: ['buyer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'disputes_seller_id_fkey';
+            columns: ['seller_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'disputes_resolved_by_fkey';
+            columns: ['resolved_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      dispute_evidence: {
+        Row: DisputeEvidenceRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'dispute_evidence_dispute_id_fkey';
+            columns: ['dispute_id'];
+            isOneToOne: false;
+            referencedRelation: 'disputes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dispute_evidence_submitted_by_fkey';
+            columns: ['submitted_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      admin_audit_logs: {
+        Row: AdminAuditLogRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'admin_audit_logs_admin_id_fkey';
+            columns: ['admin_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      platform_live_stats: {
+        Row: PlatformLiveStatsRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1278,6 +1520,54 @@ export type Database = {
           p_limit?: number;
         };
         Returns: SimilarProductRow[];
+      };
+      open_order_dispute_atomic: {
+        Args: {
+          p_order_id: string;
+          p_reason: DisputeReason;
+          p_description: string;
+          p_evidence_paths?: string[];
+        };
+        Returns: OpenOrderDisputeResult;
+      };
+      add_dispute_evidence_atomic: {
+        Args: {
+          p_dispute_id: string;
+          p_note: string;
+          p_storage_path?: string | null;
+        };
+        Returns: AddDisputeEvidenceResult;
+      };
+      admin_resolve_dispute_atomic: {
+        Args: {
+          p_dispute_id: string;
+          p_resolution: DisputeResolution;
+          p_resolution_notes: string;
+          p_refund_minor?: number | null;
+        };
+        Returns: AdminResolveDisputeResult;
+      };
+      admin_moderate_product_atomic: {
+        Args: {
+          p_product_id: string;
+          p_new_status: 'active' | 'archived' | 'removed';
+          p_reason: string;
+        };
+        Returns: AdminModerateProductResult;
+      };
+      admin_update_user_governance_atomic: {
+        Args: {
+          p_target_user_id: string;
+          p_role?: AppRole | null;
+          p_verified_flags?: VerifiedFlags | null;
+          p_is_suspended?: boolean | null;
+          p_reason?: string;
+        };
+        Returns: AdminUpdateUserGovernanceResult;
+      };
+      admin_get_dashboard_snapshot: {
+        Args: Record<PropertyKey, never>;
+        Returns: AdminDashboardSnapshot;
       };
     };
     Enums: {

@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
 import { AppShell } from './AppShell';
+import { AdminPage } from '../features/admin/AdminPage';
 import { AdminRoute } from '../features/auth/AdminRoute';
 import { AuthCallbackPage } from '../features/auth/AuthCallbackPage';
 import { AuthPage } from '../features/auth/AuthPage';
@@ -13,7 +13,6 @@ import { CartPage } from '../features/checkout/CartPage';
 import { CheckoutPage } from '../features/checkout/CheckoutPage';
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage';
 import { HomePage } from '../features/home/HomePage';
-import { UpcomingStagePage } from '../features/home/UpcomingStagePage';
 import { PrivacyPage } from '../features/legal/PrivacyPage';
 import { TermsPage } from '../features/legal/TermsPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
@@ -132,17 +131,7 @@ export const router = createBrowserRouter([
         path: 'admin',
         element: (
           <AdminRoute>
-            <UpcomingStagePage
-              title="Panel de administración y disputas"
-              stageLabel="Etapa 7"
-              description="Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable."
-              highlights={[
-                'Acceso protegido tanto en UI (AdminRoute) como en servidor (private.is_admin()).',
-                'Resolución de disputas y controles antifraude con auditoría inmutable.',
-                'Migración planificada: 0007_admin_disputes_audit.sql.',
-              ]}
-              icon={ShieldCheck}
-            />
+            <AdminPage />
           </AdminRoute>
         ),
       },

@@ -17,6 +17,7 @@ import {
   ShoppingCart,
   User as UserIcon,
 } from 'lucide-react';
+import { useAdminOpenDisputesCountQuery } from '../features/admin/queries';
 import { useAuth } from '../features/auth/AuthProvider';
 import { useChatInbox } from '../features/chat/ChatInboxProvider';
 import { useCart } from '../features/checkout/CartContext';
@@ -84,6 +85,8 @@ export function AppShell() {
   const { user, profile, role, isConfigured, configError, signOut } = useAuth();
   const { totalCount } = useCart();
   const { totalUnreadCount } = useChatInbox();
+  const openDisputesQuery = useAdminOpenDisputesCountQuery(role === 'admin');
+  const openDisputesCount = role === 'admin' ? (openDisputesQuery.data ?? 0) : 0;
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -309,18 +312,34 @@ export function AppShell() {
           {role === 'admin' && (
             <NavLink
               to="/admin"
-              title="Admin"
-              aria-label="Admin"
+              title="Panel Admin"
+              aria-label="Panel Admin"
               className={({ isActive }) =>
-                `flex h-9 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${navLinkAlignClass} ${
+                `relative flex h-9 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${navLinkAlignClass} ${
                   isActive
                     ? 'bg-apex-500/15 text-apex-400'
                     : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
                 }`
               }
             >
-              <ShieldCheck className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              {!isEffectiveCollapsed && <span className="truncate">Admin</span>}
+              <span className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+                <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
+                {openDisputesCount > 0 && isEffectiveCollapsed && (
+                  <span className="absolute -top-2 -right-2.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-orange-500 px-1 font-mono text-[9px] font-bold text-surface-base shadow">
+                    {openDisputesCount > 99 ? '99+' : openDisputesCount}
+                  </span>
+                )}
+              </span>
+              {!isEffectiveCollapsed && (
+                <>
+                  <span className="flex-1 truncate">Panel Admin</span>
+                  {openDisputesCount > 0 && (
+                    <span className="flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-orange-500 px-1.5 font-mono text-[10px] font-bold text-surface-base">
+                      {openDisputesCount > 99 ? '99+' : openDisputesCount}
+                    </span>
+                  )}
+                </>
+              )}
             </NavLink>
           )}
 
@@ -459,6 +478,22 @@ export function AppShell() {
                     </span>
                   )}
                 </Link>
+
+                {user && role === 'admin' && (
+                  <Link
+                    id="header-admin-link"
+                    to="/admin"
+                    aria-label="Panel Admin"
+                    className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-apex-500/35 bg-apex-500/10 text-apex-400 transition-colors hover:bg-apex-500/20 lg:hidden"
+                  >
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    {openDisputesCount > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-orange-500 px-1 font-mono text-[9px] font-bold text-surface-base shadow">
+                        {openDisputesCount > 99 ? '99+' : openDisputesCount}
+                      </span>
+                    )}
+                  </Link>
+                )}
 
                 {user && (
                   <Link

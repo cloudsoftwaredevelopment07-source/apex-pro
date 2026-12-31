@@ -17,7 +17,7 @@ import {
 } from '../../lib/supabase';
 
 export const PROFILE_SELECT_COLUMNS =
-  'id, username, full_name, avatar_url, bio, city, verified_flags, rating_avg, rating_count, created_at, updated_at';
+  'id, username, full_name, avatar_url, bio, city, verified_flags, rating_avg, rating_count, is_suspended, created_at, updated_at';
 
 export const USER_ROLE_SELECT_COLUMNS = 'user_id, role, created_at';
 

@@ -86,9 +86,9 @@ const ROADMAP_STAGES: readonly RoadmapStage[] = [
     stage: 7,
     title: 'Panel Administrativo Live, Disputas y Antifraude',
     summary:
-      'Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable.',
+      'Panel /admin con canal privado Realtime, War Room de disputas (SLA 48 h), moderación, insignias verificadas, antifraude y auditoría inmutable.',
     migration: '0007_admin_disputes_audit.sql',
-    completed: false,
+    completed: true,
   },
   {
     stage: 8,

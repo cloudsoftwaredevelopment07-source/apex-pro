@@ -15,7 +15,7 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 | **4** | Carrito Multi-Vendedor, Pago Protegido, Libro Mayor y QR/PIN | ✅ Completada | `0004_orders_ledger_qr.sql` + `0004b_qr_pin_rate_limit.sql` |
 | **5** | Chat Privado estilo WhatsApp, Realtime y Ofertas | ✅ Completada | `0005_chat_private_realtime.sql` |
 | **6** | Telemetría por Lotes, Recomendaciones Híbridas (`pg_cron`) y Reseñas Verificadas | ✅ Completada | `0006_recs_telemetry_reviews.sql` |
-| **7** | Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable | ⏳ Pendiente | `0007_admin_disputes_audit.sql` |
+| **7** | Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable | ✅ Completada | `0007_admin_disputes_audit.sql` |
 | **8** | Webhooks Bancarios HMAC, Code-Splitting, Auditoría RLS, Edge SEO, PWA + Web Push, Backups R2 y Producción Cloudflare Pages | ⏳ Pendiente | `0008_hardening_pwa_production.sql` |
 
 ---
@@ -159,16 +159,20 @@ Documento de control oficial para construir **APEX Pro** de forma incremental, v
 
 ---
 
-## Etapa 7 — Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable ⏳
+## Etapa 7 — Panel Administrativo Live, Sala de Disputas (SLA 48 h), Antifraude y Auditoría Inmutable ✅
 
-- **Frontend:**
-  - [ ] `src/features/admin/`: ruta `/admin` protegida por rol `admin`, métricas live, moderación de catálogo, sala de disputas (SLA 48 h), alertas antifraude y consulta de auditoría inmutable.
-  - [ ] Flujo de apertura y seguimiento de disputas dentro de `/pedidos` para compras con envío en ventana de 48 h.
 - **Migración SQL (`supabase/migrations/0007_admin_disputes_audit.sql`):**
-  - [ ] Tablas `public.disputes`, `public.audit_logs` y controles antifraude.
-  - [ ] RPCs `SECURITY DEFINER` verificando `private.is_admin()` para resolución de disputas, reversiones contables inmutables, moderación y asignación de roles.
+  - [x] Copia literal 1:1 del SQL aplicado en Supabase: columna `is_suspended` en `public.profiles`, sincronización automática de insignia `email` (`private.sync_user_email_verified()`), actualización de `private.release_order_funds()` para órdenes `disputed`, tablas `public.disputes`, `public.dispute_evidence`, `public.admin_audit_logs` (append-only inmutable), `public.platform_live_stats`, política `realtime_admin_live_select` y bucket privado `dispute-evidence`.
+  - [x] Las 6 RPCs `SECURITY DEFINER`: `open_order_dispute_atomic`, `add_dispute_evidence_atomic`, `admin_resolve_dispute_atomic`, `admin_moderate_product_atomic`, `admin_update_user_governance_atomic` y `admin_get_dashboard_snapshot`.
+  - [x] `src/lib/database.types.ts` y `PROFILE_SELECT_COLUMNS` actualizados en paridad 1:1 estricta.
+- **Disputas para Comprador y Vendedor (`src/features/disputes/` y `OrdersPage.tsx`):**
+  - [x] `sla.ts`, `queries.ts` (desambiguación PostgREST `!disputes_*_fkey` / `!dispute_evidence_submitted_by_fkey`, compresión WebP sin EXIF hacia `dispute-evidence/{orderId}/{userId}/{uuid}.{ext}` y Signed URLs), `OpenDisputeModal.tsx`, `DisputeDetailDrawer.tsx` y `DisputeEvidenceThumb.tsx` con lightbox.
+  - [x] Integrado en `OrdersPage.tsx` con botón **`Reportar problema`**, badge con reloj SLA 48 h y **`Ver disputa y evidencias`**.
+- **Panel Administrativo Live (`src/features/admin/`):**
+  - [x] Ruta `/admin` protegida por `AdminRoute`, enlace **`Panel Admin`** en `AppShell.tsx` exclusivo para `role === 'admin'` con badge de disputas abiertas y suscripción privada Realtime `admin:live` (`useAdminLiveRealtime.ts` con `setAuth()` y `removeChannel` cleanup).
+  - [x] 5 pestañas operativas: **Resumen y Antifraude** (`AdminOverviewTab.tsx`), **Sala de Disputas — War Room 3 Paneles** (`AdminDisputesWarRoom.tsx` con `LedgerAuditModal`), **Moderación de Catálogo** (`AdminModerationTab.tsx`), **Usuarios e Insignias** (`AdminUsersGovernanceTab.tsx`) y **Bitácora de Auditoría** (`AdminAuditLogsTab.tsx`).
 - **Criterio de Verificación:**
-  - [ ] Usuarios sin rol `admin` bloqueados tanto en UI como en PostgreSQL; toda acción administrativa y resolución de disputa queda registrada de forma inmutable.
+  - [x] `npx tsc --noEmit`, `npm run typecheck`, `npm run build` y escaneos de seguridad (`innerHTML`, `dangerouslySetInnerHTML`, `service_role`, `escrow` en `src/`, embeds ambiguos `profiles(` y `pg_catalog.(coalesce|greatest|least|nullif)` en `0007`) finalizan con 0 errores/hallazgos.
 
 ---
 

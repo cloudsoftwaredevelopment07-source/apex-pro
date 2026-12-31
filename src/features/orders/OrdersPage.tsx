@@ -2,14 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpenCheck,
   CheckCircle2,
+  Clock,
   CreditCard,
   FlaskConical,
   Loader2,
   MessageCircle,
   Package,
   QrCode,
+  Scale,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -22,6 +25,16 @@ import { formatUsernameHandle, isSafeUrl } from '../../lib/sanitize';
 import { useAuth } from '../auth/AuthProvider';
 import { useGetOrCreateChatMutation } from '../chat/queries';
 import { useConfirmSandboxPaymentMutation } from '../checkout/queries';
+import { DisputeDetailDrawer } from '../disputes/DisputeDetailDrawer';
+import { OpenDisputeModal } from '../disputes/OpenDisputeModal';
+import {
+  useMyDisputesByOrderQuery,
+  type DisputeWithParties,
+} from '../disputes/queries';
+import {
+  DISPUTE_RESOLUTION_LABELS,
+  formatSlaRemaining,
+} from '../disputes/sla';
 import { useMyAuthoredReviewsQuery } from '../reviews/queries';
 import { ReviewOrderModal } from '../reviews/ReviewOrderModal';
 import { LedgerAuditModal } from './components/LedgerAuditModal';
@@ -62,11 +75,22 @@ export function OrdersPage() {
     counterpartyUsername: string;
     counterpartyRoleLabel: string;
   } | null>(null);
+  const [openDisputeTarget, setOpenDisputeTarget] = useState<{
+    orderId: string;
+    orderNumber: string;
+  } | null>(null);
+  const [viewDisputeTarget, setViewDisputeTarget] = useState<{
+    dispute: DisputeWithParties;
+    orderNumber: string;
+    currencyCode: string;
+  } | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const purchasesQuery = useMyPurchasesQuery(user?.id);
   const salesQuery = useMySalesQuery(user?.id);
   const ledgerQuery = useSellerLedgerSummaryQuery(user?.id);
   const authoredReviewsQuery = useMyAuthoredReviewsQuery(user?.id);
+  const myDisputesQuery = useMyDisputesByOrderQuery(user?.id);
 
   const confirmPaymentMutation = useConfirmSandboxPaymentMutation();
   const cancelOrderMutation = useCancelPendingOrderMutation();
@@ -74,6 +98,8 @@ export function OrdersPage() {
 
   useEffect(() => {
     document.title = 'Pedidos • APEX Pro';
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const purchases = purchasesQuery.data ?? [];
@@ -654,6 +680,83 @@ export function OrdersPage() {
                       </div>
                     );
                   })()}
+
+                  {/* Dispute Status / Report Problem */}
+                  {(() => {
+                    const orderDispute = myDisputesQuery.data?.get(order.id);
+                    if (orderDispute) {
+                      const sla = formatSlaRemaining(orderDispute.sla_due_at, nowMs);
+                      const isResolved = orderDispute.status === 'resolved';
+                      return (
+                        <div
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+                            isResolved
+                              ? 'border-apex-500/30 bg-apex-500/5'
+                              : sla.isOverdue
+                                ? 'border-red-500/45 bg-red-500/10'
+                                : 'border-orange-500/40 bg-orange-500/10'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1.5 font-semibold ${
+                                isResolved
+                                  ? 'text-apex-400'
+                                  : sla.isOverdue
+                                    ? 'text-red-300'
+                                    : 'text-orange-300'
+                              }`}
+                            >
+                              {isResolved ? (
+                                <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              {isResolved && orderDispute.resolution
+                                ? DISPUTE_RESOLUTION_LABELS[orderDispute.resolution]
+                                : `Disputa en revisión · ${sla.label}`}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewDisputeTarget({
+                                dispute: orderDispute,
+                                orderNumber: order.order_number,
+                                currencyCode: order.currency_code,
+                              })
+                            }
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-base px-3 text-[11px] font-semibold text-text-primary hover:border-apex-500/50 hover:text-apex-400"
+                          >
+                            <Scale className="h-3.5 w-3.5 text-apex-400" aria-hidden="true" />
+                            Ver disputa y evidencias
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    if (HELD_STATUSES.has(order.status)) {
+                      return (
+                        <div className="flex justify-end border-t border-border-subtle/60 pt-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenDisputeTarget({
+                                orderId: order.id,
+                                orderNumber: order.order_number,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-text-muted transition-colors hover:text-orange-300"
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                            Reportar problema
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    return null;
+                  })()}
                 </div>
               </article>
             );
@@ -684,6 +787,35 @@ export function OrdersPage() {
           onClose={() => setReviewTarget(null)}
         />
       )}
+
+      {openDisputeTarget && (
+        <OpenDisputeModal
+          isOpen={true}
+          currentUserId={user?.id}
+          orderId={openDisputeTarget.orderId}
+          orderNumber={openDisputeTarget.orderNumber}
+          onSuccess={() => {
+            setFeedback({
+              type: 'ok',
+              text: `Disputa abierta para la orden ${openDisputeTarget.orderNumber}. Pago Protegido en pausa (SLA 48 h).`,
+            });
+          }}
+          onClose={() => setOpenDisputeTarget(null)}
+        />
+      )}
+
+      <DisputeDetailDrawer
+        dispute={
+          viewDisputeTarget
+            ? (myDisputesQuery.data?.get(viewDisputeTarget.dispute.order_id) ??
+              viewDisputeTarget.dispute)
+            : null
+        }
+        orderNumber={viewDisputeTarget?.orderNumber ?? ''}
+        currencyCode={viewDisputeTarget?.currencyCode ?? 'USD'}
+        currentUserId={user?.id}
+        onClose={() => setViewDisputeTarget(null)}
+      />
     </div>
   );
 }
